@@ -9,17 +9,17 @@ end
 if getgenv().LoadingScriptSlap then return end
 getgenv().LoadingScriptSlap = true
 local HttpService = game:GetService("HttpService")
-Translate = "Translate/Slap_Battles"
+TranslateFile = "Translate/Slap_Battles"
 if makefolder then makefolder("Translate") end
 if writefile and isfile then
-	if not isfile(Translate) then
+	if not isfile(TranslateFile) then
 		local defaultData = {Translate = "N/A", AutoTranslate = false}
-		writefile(Translate, HttpService:JSONEncode(defaultData, true))
+		writefile(TranslateFile, HttpService:JSONEncode(defaultData, true))
 	end
 end
 
-if readfile and isfile and isfile(Translate) then
-	config = HttpService:JSONDecode(readfile(Translate))
+if readfile and isfile and isfile(TranslateFile) then
+	config = HttpService:JSONDecode(readfile(TranslateFile))
 end
 
 if config then _G.TranslateCountry = config.AutoTranslate end
@@ -44,7 +44,7 @@ pcall(function()
 			if name ~= "Unknown" then
 				local oldTranslate = config.Translate
 				config.Translate = name
-				writefile(Translate, HttpService:JSONEncode(config, true))
+				writefile(TranslateFile, HttpService:JSONEncode(config))
 				config.Translate = oldTranslate
 			end
 		end
@@ -61,7 +61,7 @@ end)
 
 _G.Test = {}
 function t(text, ...)
-	local translatedText = Translate[text] or text
+	local translatedText = Translate and Translate[text] or text
 	if Translate and not Translate[text] then
 		table.insert(_G.Test, text)
 	end
@@ -113,6 +113,52 @@ allowedPlaces = {
     [124596094333302] = true,
     [2380077519] = true,
     [9015014224] = true,
+}
+
+PlaceTitleMap = {
+	[11828384869] = "Maze Elude 👁️",
+	[13833961666] = "Boss Bob 💥",
+	[14422118326] = "Maze Null ☠️",
+	[16034567693] = "ADMIN ROOM 💻",
+	[17290438723] = "Frostbite Map Obby 🎿",
+	[18550498098] = "Boss Guide ⚔️",
+	[7234087065] = "Lobby OOG 🐕",
+	[74169485398268] = "Maze Bind 👁️‍🗨️",
+	[102908326578005] = "OOG Home Jorgis 🏠",
+	[115782629143468] = "Obby TOH 🪜",
+	[92516899071319] = "Dreams 💤",
+	[118650724506449] = "Bad Dreams 💤",
+	[97220865182663] = "Boss Mouse 🐀",
+	[98726100529621] = "Obby Hexa 🔰",
+	[136005148166028] = "Designer Roblox 🛠️",
+	[117232463555132] = "Retro Boss ⚔️",
+	[132277598079047] = "Nightmade Slender 🌑",
+	[129665246576996] = "Egger 🥚",
+	[136690395520488] = "Friday the 13th 🔪",
+	[89837553336708] = "Plunger 🪠",
+	[75803343514634] = "Shattered Reality ⚔️",
+	[80420091630966] = "Boss Mortis ⚔️",
+	[106620300132058] = "Plate 🍽️",
+	[92483185275059] = "Maze Pim 🕳️",
+	[103505724406848] = "Battles Zombie 🧟‍♂️",
+	[82340649038345] = "Trick or Skibidi 🍬",
+	[101113181694564] = "Collect Conker 🍎",
+	[95706409702231] = "Boss Jerry ☃️",
+	[94481828238038] = "SnowBall ☃️",
+	[122901288403496] = "JOB APPLICATION!!! 📦",
+	[86045914443715] = "Car Key 🚗",
+	[113228834069218] = "Cosplay Penguins 🐧",
+	[95356852680586] = "Cosplay Penguins 🐧",
+	[79885102123162] = "Find Glove 🔍",
+	[15228348051] = "Tower Defence 🌻",
+	[128229958211947] = "Chicken Boss 🐣",
+	[93981091811742] = "Cultivate Glove 🧘",
+	[77283826005207] = "Opera ⭕",
+	[125845699717230] = "Doors 🚪",
+	[77963332815593] = "Pim Fighter ⚔️",
+	[122902713960550] = "Summer ⛱️",
+	[109531711255421] = "Combats 🫯",
+	[78881944976773] = "Christmas Jobs Application 🎁"
 }
 
 ----========== Script Start ===========----
@@ -232,16 +278,33 @@ function CreateFreezeBV(FreezeBV)
 	end
 	return existing
 end
-function OpenScript(script)
-	local decSuccess, source = pcall(decompile, script)
-    if decSuccess then
-        local loadSuccess, loaded = pcall(loadstring, source)
-        if loadSuccess and type(loaded) == "function" then
-            local success, open = pcall(loaded)
-            return success, open
-        end
-    end
-    return false, nil
+function safeRequire(parent, path, transform)
+	local current = parent
+	for _, name in ipairs(path) do
+		current = current and current:FindFirstChild(name, true)
+	end
+	if not current then return nil end
+	local module
+	local success, res = pcall(require, current)
+	if success and res then
+		module = res
+	elseif typeof(decompile) == "function" then
+		local okSrc, src = pcall(decompile, current)
+		if okSrc and type(src) == "string" and #src > 10 then
+			local okLoad, fn = pcall(loadstring, src)
+			if okLoad and fn then
+				local okRun, mod = pcall(fn)
+				if okRun and mod then module = mod end
+			end
+		end
+	end
+	if module then
+		if typeof(transform) == "function" then
+			return transform(module)
+		end
+		return module
+	end
+	return nil
 end
 function FoundPlr(name, notification)
 	local PlayerTarget
@@ -420,384 +483,484 @@ end
 
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
-MobileOn = table.find({Enum.Platform.Android, Enum.Platform.IOS}, UserInputService:GetPlatform())
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+local Debris = game:GetService("Debris")
+local MobileOn = table.find({Enum.Platform.Android, Enum.Platform.IOS}, UserInputService:GetPlatform()) ~= nil
+local ActiveCooldowns = {}
 
-if game.CoreGui:FindFirstChild("Cooldown Script") == nil then
-local gui = Create("ScreenGui", {Name = "Cooldown Script", IgnoreGuiInset = true, Parent = game.CoreGui})
-local ImageLabel = Create("ImageLabel", {
-    Size = UDim2.new(0.215, 0, 0.059, 0),
-    Position = UDim2.new(1.01, 0, 0.305, -50),
-    BackgroundTransparency = 1,
-    AnchorPoint = Vector2.new(1, 0),
-    Image = "rbxassetid://17253889398",
-    ImageColor3 = Color3.fromRGB(255,255,255),
-    Visible = false,
-    ClipsDescendants = true,
-    Parent = gui
-}, {
-    Create("UIAspectRatioConstraint", {
-        AspectRatio = 6.438,
-        AspectType = Enum.AspectType.FitWithinMaxSize
-    })
-})
-
-local FrameBar = Create("Frame", {
-    Size = UDim2.new(1, 0, 0.98, 0),
-    Position = UDim2.new(0, 0, 0.5, 0),
-    BackgroundTransparency = 1,
-    AnchorPoint = Vector2.new(0, 0.5),
-    ClipsDescendants = true,
-    Parent = ImageLabel
-}, {
-    Create("ImageLabel", {
-        Size = UDim2.new(0, 161, 1, 0),
-        Position = UDim2.new(0, 0, 0, 0),
-        BackgroundTransparency = 1,
-        Image = "rbxassetid://17253892073",
-        ImageColor3 = Color3.fromRGB(255,255,255),
-        AutoLocalize = true,
-        Interactable = true
-    })
-})
-
-local TextLabel = Create("TextLabel", {
-    Size = UDim2.new(1, 0, 1, 0),
-    Position = UDim2.new(0, 0, 0, 0),
-    TextScaled = true,
-    Text = "",
-    Rotation = 15,
-    TextColor3 = Color3.fromRGB(255,255,255),
-    BackgroundTransparency = 1,
-    Font = Enum.Font.FredokaOne,
-    ZIndex = 2,
-    Parent = ImageLabel
-}, {
-    Create("UIPadding", {
-        PaddingBottom = UDim.new(0.15, 0),
-        PaddingLeft = UDim.new(0.05, 0),
-        PaddingRight = UDim.new(0.05, 0),
-        PaddingTop = UDim.new(0.15, 0),
-    }),
-    Create("UIStroke", {
-        Thickness = 0.84,
-        StrokeSizingMode = Enum.StrokeSizingMode.FixedSize,
-        Color = Color3.new(0, 0, 0)
-    })
-})
-end
-function SpringText(label, startRotation)
-	local rotation = startRotation or 10
-	local velocity = 0
-	local target = 0
-	local stiffness = 169
-	local damping = 8
+function SpringText(label, angle1, angle2, frequency, decay)
+	local opt1 = angle1 or 5
+	local opt2 = angle2 or -5
+	local freq = frequency or 2
+	local damp = decay or 3.5
+	local elapsed = 0
 	local conn
-	conn = game:GetService("RunService").Heartbeat:Connect(function(dt)
-		velocity += (target - rotation) * stiffness * dt
-		velocity *= math.exp(-damping * dt)
-		rotation += velocity * dt
-		label.Rotation = rotation
-		if math.abs(rotation) < 0.01 and math.abs(velocity) < 0.01 then
+
+	conn = RunService.Heartbeat:Connect(function(dt)
+		if not label or not label.Parent then
+			if conn and conn.Connected then
+				conn:Disconnect(); conn = nil
+			end
+			return
+		end
+
+		elapsed += dt
+		local envelope = math.exp(-damp * elapsed)
+		local wave = (math.cos(elapsed * freq * math.pi * 2) + 1) / 2
+		local currentAngle = (opt2 + (opt1 - opt2) * wave) * envelope
+
+		label.Rotation = currentAngle
+
+		if envelope < 0.005 then
 			label.Rotation = 0
-			conn:Disconnect()
+			if conn and conn.Connected then
+				conn:Disconnect(); conn = nil
+			end
 		end
 	end)
 end
 
-function Cooldown(time, text)
-	if game.CoreGui:FindFirstChild("Cooldown Script") then
-		if game.CoreGui["Cooldown Script"].ImageLabel.Visible then return end
-		spawn(function()
-			local BarTween = TweenService:Create(game.CoreGui["Cooldown Script"].ImageLabel.Frame, TweenInfo.new(time, Enum.EasingStyle.Linear, Enum.EasingDirection.Out), {Size = UDim2.new(0.001, 0, 0.98, 0)})
-			BarTween:Play()
-			BarTween.Completed:Wait()
-			game.CoreGui["Cooldown Script"].ImageLabel.Visible = false
-			game.CoreGui["Cooldown Script"].ImageLabel.Frame.Size = UDim2.new(1, 0, 0.98, 0)
-			game.CoreGui["Cooldown Script"].ImageLabel.TextLabel.Rotation = 15
-			TweenService:Create(game.CoreGui["Cooldown Script"].ImageLabel, TweenInfo.new(0.06, Enum.EasingStyle.Linear, Enum.EasingDirection.Out), {Position = UDim2.new(1.01, 0, 0.305, -50)}):Play()
-		end)
-		spawn(function()
-			game.CoreGui["Cooldown Script"].ImageLabel.TextLabel.Text = text
-			game.CoreGui["Cooldown Script"].ImageLabel.Visible = true
-			TweenService:Create(game.CoreGui["Cooldown Script"].ImageLabel, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Position = UDim2.new(0.98, 0, 0.3, -50)}):Play()
-			SpringText(game.CoreGui["Cooldown Script"].ImageLabel.TextLabel, 20)
-		end)
-	end
-end
-function CheckCooldown()
-	return game.CoreGui:FindFirstChild("Cooldown Script") and game.CoreGui["Cooldown Script"]:FindFirstChild("ImageLabel") and game.CoreGui["Cooldown Script"].ImageLabel.Visible
-end
-if game.CoreGui:FindFirstChild("Gui Button Script") == nil then
-local gui = Create("ScreenGui", {Name = "Gui Button Script", Enabled = false, Parent = game.CoreGui})
+local CooldownGui = game.CoreGui:FindFirstChild("Cooldown Script")
+if not CooldownGui then
+	CooldownGui = Create("ScreenGui", {
+		Name = "Cooldown Script",
+		IgnoreGuiInset = true,
+		Parent = game.CoreGui
+	})
 
-function CreatedButton(edit)
-edit.ButtonName = edit.ButtonName or "U"
-edit.ButtonPosition = edit.ButtonPosition or UDim2.new(0.175, 0, 0.175, 0)
-edit.ButtonSize = edit.ButtonSize or UDim2.new(0.65, 0, 0.65, 0)
-edit.ButtonImage = edit.ButtonImage or "rbxassetid://82648533253503"
-edit.Callback = edit.Callback or function() end
-
-local Frame = Create("Frame", {
-    Name = edit.ButtonName.."AbilityFrame",
-    Size = UDim2.new(0.3, 0, 0.5, 0),
-    Position = UDim2.new(0.65, 0, 0.5, 0),
-    BackgroundTransparency = 1,
-    ZIndex = 1,
-    Parent = gui
-})
-
-local FrameB = Create("ImageButton", {
-    Name = "Button"..edit.ButtonName,
-    AnchorPoint = Vector2.new(0.5, 0.5),
-    Size = UDim2.new(0.45, 0, 0.45, 0),
-    Position = UDim2.new(0.7, -25, -0.25, -25),
-    BackgroundTransparency = 1,
-    ZIndex = 1,
-    Draggable = true,
-    Parent = Frame
-}, {
-    Create("UIAspectRatioConstraint", {
-        AspectType = Enum.AspectType.FitWithinMaxSize,
-        AspectRatio = 1,
-        DominantAxis = "Width"
-    })
-})
-
-local UButton = Create("ImageLabel", {
-    Name = edit.ButtonName.."Button",
-    Position = UDim2.new(0.175, 0, 0.175, 0),
-    Size = UDim2.new(0.65, 0, 0.65, 0),
-    BackgroundTransparency = 1,
-    Image = edit.ButtonImage,
-    ImageColor3 = Color3.fromRGB(255, 255, 255),
-    ZIndex = 1,
-    Parent = FrameB
-})
-
-local DefaultSize = FrameB.Size
-local function PlayHoverSound(id)
-    local sound = Instance.new("Sound")
-    sound.SoundId = "rbxassetid://"..id
-    sound.Volume = 2
-    sound.PlaybackSpeed = 1
-    sound.Parent = workspace
-    sound:Play()
-    game:GetService("Debris"):AddItem(sound, 2)
-end
-
-FrameB.MouseEnter:Connect(function()
-    PlayHoverSound(10066942189)
-    TweenService:Create(UButton, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-        ImageColor3 = Color3.fromRGB(115, 115, 115),
-    }):Play()
-end)
-
-FrameB.MouseLeave:Connect(function()
-    TweenService:Create(UButton, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-        ImageColor3 = Color3.fromRGB(255, 255, 255)
-    }):Play()
-end)
-
-FrameB.MouseButton1Click:Connect(function()
-	PlayHoverSound(10066936758)
-	UButton.ImageColor3 = Color3.fromRGB(255, 255, 255)
-	if CheckCooldown() then return end
-	local suc, error = pcall(edit.Callback)
-	if not suc then
-		print(error)
-	end
-end)
-end
-end
-
-if MobileOn and CreatedButton then
-CreatedButton({
-	Callback = function()
-		if not AnimationRoll then
-			AnimationRoll = Instance.new("Animation")
-			AnimationRoll.AnimationId = "rbxassetid://16299510063"
-		end
-	    local LocalPlr = game:GetService("Players").LocalPlayer
-	    if LocalPlr.Character and LocalPlr.Character:FindFirstChild("Humanoid") and LocalPlr.Character.Humanoid.Health > 0 and not LocalPlr.Character:FindFirstChild("HumanoidRootPart"):FindFirstChild("FreezeBV") then
-	        Cooldown(2, t"Roll Script")
-	        local humanoid = LocalPlr.Character:WaitForChild("Humanoid")
-	        local hrp = LocalPlr.Character:WaitForChild("HumanoidRootPart")
-	        humanoid.Animator:LoadAnimation(AnimationRoll):Play()
-	        local BV = CreateFreezeBV({Velocity = hrp.CFrame.LookVector * 100, MaxForce = Vector3.new(1e6, 0, 1e6)})
-	        game:GetService("Debris"):AddItem(BV, 0.17)
-	        for _, v in pairs(LocalPlr.Character:GetDescendants()) do
-	            if v:IsA("BasePart") then
-	                v.Massless = true
-	            end
-	        end
-	        task.delay(0.6, function()
-	            if LocalPlr.Character then
-	                for _, v in pairs(LocalPlr.Character:GetChildren()) do
-	                    if v:IsA("BasePart") then
-	                        v.Massless = false
-	                    end
-	                end
-	            end
-	        end)
-	    end
-	end
-})
-end
-
-if not game.CoreGui:FindFirstChild("Keybind Script") then
-local gui = Create("ScreenGui", {Name = "Keybind Script", Enabled = false, IgnoreGuiInset = true, Parent = game.CoreGui})
-
-function CreatedKeybind(edit)
-edit.Name = edit.Name or "U"
-edit.Key = edit.Key or Enum.KeyCode.U
-edit.Text = edit.Text or "Keybind"
-edit.Callback = edit.Callback or function() end
-
-local Frame = Create("Frame", {
-    Size = UDim2.new(0.198, 0, 0.094, 0),
-    Position = UDim2.new(0.98, 0, 0.6, -50),
-    BackgroundTransparency = 1,
-    AnchorPoint = Vector2.new(1, 0),
-    Visible = true,
-    Parent = gui
-}, {
-    Create("UIAspectRatioConstraint", {
-        AspectRatio = 6.07,
-        AspectType = Enum.AspectType.FitWithinMaxSize
-    }),
-	Create("UIListLayout", {
-        Padding = Vector2.new(0.25, 0),
-		SortOrder = "LayoutOrder",
-		VerticalAlignment = "Bottom",
-    })
-})
-
-local Button = Create("Frame", {
-    Size = UDim2.new(1, 0, 1, 0),
-    Position = UDim2.new(0, 0, 0, 0),
-    BackgroundTransparency = 1,
-    AnchorPoint = Vector2.new(1, 0),
-    Visible = true,
-    Parent = Frame
-})
-
-local Folder = Create("Folder", {Parent = Button}, {
-	Create("TextLabel", {
-	    Size = UDim2.new(0.167, 0, 0.759, 0),
-	    Position = UDim2.new(0.051, 0, 0.001, 0),
-	    BackgroundTransparency = 1,
-		TextColor3 = Color3.new(255,255,255),
-		Font = "FredokaOne",
-		Text = edit.Name,
-		TextScaled = true,
-		ZIndex = 2,
-	    Visible = true
+	Create("ScrollingFrame", {
+		Name = "CooldownList",
+		Size = UDim2.new(0.23, 0, 0.35, 0),
+		Position = UDim2.new(0.99, 0, 0.25, 0),
+		AnchorPoint = Vector2.new(1, 0),
+		BackgroundTransparency = 1,
+		ScrollBarThickness = 2,
+		ScrollBarImageTransparency = 0.5,
+		CanvasSize = UDim2.new(0, 0, 0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+		ClipsDescendants = true,
+		Parent = CooldownGui
 	}, {
-		Create("UIStroke", {
-		    Thickness = 1.296
+		Create("UIListLayout", {
+			Padding = UDim.new(0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			HorizontalAlignment = Enum.HorizontalAlignment.Right,
+			VerticalAlignment = Enum.VerticalAlignment.Top
+		}),
+		Create("UIPadding", {
+			PaddingRight = UDim.new(0, 6),
+			PaddingTop = UDim.new(0, 4),
+			PaddingBottom = UDim.new(0, 4)
 		})
 	})
-})
+end
 
-local ButtonTop = Create("ImageLabel", {
-	Size = UDim2.new(0.17, 0, 1, 0),
-    Position = UDim2.new(0.049, 0, -0.054, 0),
-    BackgroundTransparency = 1,
-    Image = "rbxassetid://132237752209803",
-    ImageColor3 = Color3.fromRGB(47,47,47),
-	Parent = Button
-}, {
-	Create("ImageLabel", {
+function CheckCooldown(abilityId)
+	if abilityId then
+		return ActiveCooldowns[abilityId] == true
+	end
+	return next(ActiveCooldowns) ~= nil
+end
+
+function Cooldown(abilityId, duration, text)
+	if type(abilityId) == "number" then
+		text = duration
+		duration = abilityId
+		abilityId = text or "Default"
+	end
+	abilityId = abilityId or text or "Default"
+	text = text or abilityId
+
+	if ActiveCooldowns[abilityId] then return false end
+	ActiveCooldowns[abilityId] = true
+
+	local list = CooldownGui and CooldownGui:FindFirstChild("CooldownList")
+	if not list then
+		task.delay(duration, function() ActiveCooldowns[abilityId] = nil end)
+		return true
+	end
+
+	local ItemWrapper = Create("Frame", {
+		Name = "CD_" .. tostring(abilityId),
+		Size = UDim2.new(0.95, 0, 0, 42),
+		BackgroundTransparency = 1,
+		LayoutOrder = math.floor(os.clock() * 100),
+		Parent = list
+	}, {
+		Create("UIAspectRatioConstraint", {
+			AspectRatio = 6.438,
+			AspectType = Enum.AspectType.FitWithinMaxSize
+		})
+	})
+
+	local ImageLabel = Create("ImageLabel", {
+		Size = UDim2.new(1, 0, 1, 0),
+		Position = UDim2.new(1.2, 0, 0, 0),
+		BackgroundTransparency = 1,
+		Image = "rbxassetid://17253889398",
+		ImageColor3 = Color3.fromRGB(255, 255, 255),
+		ClipsDescendants = true,
+		Parent = ItemWrapper
+	})
+
+	local FrameBar = Create("Frame", {
+		Name = "Frame",
+		Size = UDim2.new(1, 0, 0.98, 0),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0, 0.5),
+		ClipsDescendants = true,
+		Parent = ImageLabel
+	}, {
+		Create("ImageLabel", {
+			Size = UDim2.new(0, 161, 1, 0),
+			Position = UDim2.new(0, 0, 0, 0),
+			BackgroundTransparency = 1,
+			Image = "rbxassetid://17253892073",
+			ImageColor3 = Color3.fromRGB(255, 255, 255)
+		})
+	})
+
+	local TextLabel = Create("TextLabel", {
+		Size = UDim2.new(1, 0, 1, 0),
+		Position = UDim2.new(0, 0, 0, 0),
+		TextScaled = true,
+		Text = text,
+		Rotation = 10,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 1,
+		Font = Enum.Font.FredokaOne,
+		ZIndex = 2,
+		Parent = ImageLabel
+	}, {
+		Create("UIPadding", {
+			PaddingBottom = UDim.new(0.15, 0),
+			PaddingLeft = UDim.new(0.05, 0),
+			PaddingRight = UDim.new(0.05, 0),
+			PaddingTop = UDim.new(0.15, 0)
+		}),
+		Create("UIStroke", {
+			Thickness = 0.84,
+			StrokeSizingMode = Enum.StrokeSizingMode.FixedSize,
+			Color = Color3.new(0, 0, 0)
+		})
+	})
+
+	task.defer(function()
+		if list and list.Parent then
+			TweenService:Create(list, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				CanvasPosition = Vector2.new(0, math.max(0, list.AbsoluteCanvasSize.Y - list.AbsoluteWindowSize.Y))
+			}):Play()
+		end
+	end)
+
+	TweenService:Create(ImageLabel, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		Position = UDim2.new(0, 0, 0, 0)
+	}):Play()
+	SpringText(TextLabel, 10, -10)
+
+	task.spawn(function()
+		local BarTween = TweenService:Create(FrameBar, TweenInfo.new(duration, Enum.EasingStyle.Linear, Enum.EasingDirection.Out), {
+			Size = UDim2.new(0.001, 0, 0.98, 0)
+		})
+		BarTween:Play()
+		BarTween.Completed:Wait()
+
+		ActiveCooldowns[abilityId] = nil
+
+		local OutTween = TweenService:Create(ImageLabel, TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Position = UDim2.new(1.2, 0, 0, 0)
+		})
+		OutTween:Play()
+		OutTween.Completed:Wait()
+		if ItemWrapper and ItemWrapper.Parent then
+			ItemWrapper:Destroy()
+		end
+	end)
+
+	return true
+end
+
+local ButtonGui = game.CoreGui:FindFirstChild("Gui Button Script")
+if not ButtonGui then
+	ButtonGui = Create("ScreenGui", {Name = "Gui Button Script", Enabled = false, Parent = game.CoreGui})
+end
+
+function CreatedButton(edit)
+	edit.ButtonName = edit.ButtonName or "U"
+	edit.AbilityId = edit.AbilityId or edit.Text or edit.ButtonName
+	edit.CooldownTime = edit.CooldownTime
+	edit.ButtonPosition = edit.ButtonPosition or UDim2.new(0.7, -25, -0.25, -25)
+	edit.ButtonSize = edit.ButtonSize or UDim2.new(0.45, 0, 0.45, 0)
+	edit.ButtonImage = edit.ButtonImage or "rbxassetid://82648533253503"
+	edit.Callback = edit.Callback or function() end
+
+	local Frame = Create("Frame", {
+		Name = edit.ButtonName .. "AbilityFrame",
+		Size = UDim2.new(0.3, 0, 0.5, 0),
+		Position = UDim2.new(0.65, 0, 0.5, 0),
+		BackgroundTransparency = 1,
+		ZIndex = 1,
+		Parent = ButtonGui
+	})
+
+	local FrameB = Create("ImageButton", {
+		Name = "Button" .. edit.ButtonName,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Size = edit.ButtonSize,
+		Position = edit.ButtonPosition,
+		BackgroundTransparency = 1,
+		ZIndex = 1,
+		Draggable = true,
+		Parent = Frame
+	}, {
+		Create("UIAspectRatioConstraint", {
+			AspectType = Enum.AspectType.FitWithinMaxSize,
+			AspectRatio = 1,
+			DominantAxis = Enum.DominantAxis.Width
+		})
+	})
+
+	local UButton = Create("ImageLabel", {
+		Name = edit.ButtonName .. "Button",
+		Position = UDim2.new(0.175, 0, 0.175, 0),
+		Size = UDim2.new(0.65, 0, 0.65, 0),
+		BackgroundTransparency = 1,
+		Image = edit.ButtonImage,
+		ImageColor3 = Color3.fromRGB(255, 255, 255),
+		ZIndex = 1,
+		Parent = FrameB
+	})
+
+	local function PlayHoverSound(id)
+		local sound = Instance.new("Sound")
+		sound.SoundId = "rbxassetid://" .. id
+		sound.Volume = 2
+		sound.Parent = workspace
+		sound:Play()
+		Debris:AddItem(sound, 2)
+	end
+
+	FrameB.MouseEnter:Connect(function()
+		PlayHoverSound(10066942189)
+		TweenService:Create(UButton, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			ImageColor3 = Color3.fromRGB(115, 115, 115)
+		}):Play()
+	end)
+
+	FrameB.MouseLeave:Connect(function()
+		TweenService:Create(UButton, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			ImageColor3 = Color3.fromRGB(255, 255, 255)
+		}):Play()
+	end)
+
+	FrameB.MouseButton1Click:Connect(function()
+		PlayHoverSound(10066936758)
+		UButton.ImageColor3 = Color3.fromRGB(255, 255, 255)
+		if CheckCooldown(edit.AbilityId) then return end
+
+		local function triggerCD(customTime, customText)
+			Cooldown(edit.AbilityId, customTime or edit.CooldownTime or 2, customText or edit.Text or edit.AbilityId)
+		end
+
+		local suc, err = pcall(edit.Callback, triggerCD)
+		if not suc then warn(err) end
+	end)
+end
+
+local KeybindGui = game.CoreGui:FindFirstChild("Keybind Script")
+if not KeybindGui then
+	KeybindGui = Create("ScreenGui", {
+		Name = "Keybind Script",
+		Enabled = false,
+		IgnoreGuiInset = true,
+		Parent = game.CoreGui
+	})
+
+	Create("Frame", {
+		Name = "KeybindContainer",
+		Size = UDim2.new(0, 220, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = UDim2.new(0.98, 0, 0.85, 0),
+		AnchorPoint = Vector2.new(1, 1),
+		BackgroundTransparency = 1,
+		Parent = KeybindGui
+	}, {
+		Create("UIListLayout", {
+			Padding = UDim.new(0, 8),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			HorizontalAlignment = Enum.HorizontalAlignment.Right,
+			VerticalAlignment = Enum.VerticalAlignment.Bottom
+		})
+	})
+end
+
+function CreatedKeybind(edit)
+	edit.Name = edit.Name or "U"
+	edit.Key = edit.Key or Enum.KeyCode.U
+	edit.Text = edit.Text or "Keybind"
+	edit.AbilityId = edit.AbilityId or edit.Text
+	edit.CooldownTime = edit.CooldownTime
+	edit.Callback = edit.Callback or function() end
+
+	local container = KeybindGui:FindFirstChild("KeybindContainer")
+	if not container then return end
+
+	local Button = Create("Frame", {
+		Name = "Keybind_" .. edit.Name,
+		Size = UDim2.new(0, 0, 0, 42),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		Parent = container
+	}, {
+		Create("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			HorizontalAlignment = Enum.HorizontalAlignment.Right,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Padding = UDim.new(0, 10)
+		})
+	})
+
+	local KeyIconHolder = Create("Frame", {
+		LayoutOrder = 1,
+		Size = UDim2.new(0, 42, 0, 42),
+		BackgroundTransparency = 1,
+		Parent = Button
+	})
+
+	local textLabel = Create("TextLabel", {
+		Size = UDim2.new(1, 0, 0.76, 0),
+		Position = UDim2.new(0, 0, 0.05, 0),
+		BackgroundTransparency = 1,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		Font = Enum.Font.FredokaOne,
+		Text = edit.Name,
+		TextScaled = true,
+		ZIndex = 3,
+		Parent = KeyIconHolder
+	}, {
+		Create("UIStroke", {Thickness = 1.3})
+	})
+
+	local ButtonTop = Create("ImageLabel", {
+		Size = UDim2.new(1, 0, 1, 0),
+		Position = UDim2.new(0, 0, 0, 0),
+		BackgroundTransparency = 1,
+		Image = "rbxassetid://132237752209803",
+		ImageColor3 = Color3.fromRGB(47, 47, 47),
+		Parent = KeyIconHolder
+	})
+
+	local innerImage = Create("ImageLabel", {
 		Size = UDim2.new(0.9, 0, 0.9, 0),
-	    Position = UDim2.new(0.5, 0, 0, 0),
-	    BackgroundTransparency = 1,
+		Position = UDim2.new(0.5, 0, 0, 0),
 		AnchorPoint = Vector2.new(0.5, 0),
-	    Image = "rbxassetid://94740529495833",
-	    ImageColor3 = Color3.fromRGB(84,84,84),
+		BackgroundTransparency = 1,
+		Image = "rbxassetid://94740529495833",
+		ImageColor3 = Color3.fromRGB(84, 84, 84),
+		Parent = ButtonTop
 	})
-})
 
-local ButtonName = Create("TextLabel", {
-	Size = UDim2.new(0.703, 0, 0.619, 0),
-    Position = UDim2.new(0.288, 0, 0.055, 0),
-    BackgroundTransparency = 1,
-	TextColor3 = Color3.new(255,255,255),
-	Font = "FredokaOne",
-	Text = edit.Text,
-	TextScaled = true,
-    Visible = true,
-	Parent = Button
-}, {
-	Create("UIStroke", {
-	    Thickness = 1.232
+	Create("TextLabel", {
+		LayoutOrder = 2,
+		Size = UDim2.new(0, 0, 0, 28),
+		AutomaticSize = Enum.AutomaticSize.X,
+		BackgroundTransparency = 1,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		Font = Enum.Font.FredokaOne,
+		Text = edit.Text,
+		TextSize = 22,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		Parent = Button
+	}, {
+		Create("UIStroke", {Thickness = 1.25}),
+		Create("UIPadding", {PaddingRight = UDim.new(0, 6)})
 	})
-})
 
-local textLabel = Folder:FindFirstChildOfClass("TextLabel")
-local innerImage = ButtonTop:FindFirstChildOfClass("ImageLabel")
-local TweenInfo = TweenInfo.new(0.1, Enum.EasingStyle.Linear, Enum.EasingDirection.Out)
-table.insert(_G.ConnectFun, UserInputService.InputEnded:Connect(function(input, gameProcessed)
-	if input.KeyCode == edit.Key then
-		TweenService:Create(textLabel, TweenInfo, {Position = UDim2.new(0.051,0,0.001,0)}):Play()
-		TweenService:Create(innerImage, TweenInfo, {Position = UDim2.new(0.5,0,0,0), ImageColor3 = Color3.fromRGB(84,84,84)}):Play()
-	end
-end))
+	local pressTween = TweenInfo.new(0.1, Enum.EasingStyle.Linear, Enum.EasingDirection.Out)
 
-table.insert(_G.ConnectFun, UserInputService.InputBegan:Connect(function(input, gameProcessed)
-	if gameProcessed then return end
-	if CheckCooldown() and (game.CoreGui:FindFirstChild("Keybind Script") and game.CoreGui:FindFirstChild("Keybind Script").Enabled) or (game.CoreGui:FindFirstChild("Gui Roll Script") and not game.CoreGui:FindFirstChild("Gui Roll Script").Enabled) then return end
-	if input.KeyCode == edit.Key then
-		TweenService:Create(textLabel, TweenInfo, {Position = UDim2.new(0.05,0,0.001,3)}):Play()
-		TweenService:Create(innerImage, TweenInfo, {Position = UDim2.new(0.5,0,0,4), ImageColor3 = Color3.fromRGB(122,122,122)}):Play()
-		pcall(edit.Callback)
-	end
-end))
+	table.insert(_G.ConnectFun, UserInputService.InputEnded:Connect(function(input)
+		if input.KeyCode == edit.Key then
+			TweenService:Create(textLabel, pressTween, {Position = UDim2.new(0, 0, 0.05, 0)}):Play()
+			TweenService:Create(innerImage, pressTween, {Position = UDim2.new(0.5, 0, 0, 0), ImageColor3 = Color3.fromRGB(84, 84, 84)}):Play()
+		end
+	end))
+
+	table.insert(_G.ConnectFun, UserInputService.InputBegan:Connect(function(input, gameProcessed)
+		if gameProcessed then return end
+		if not KeybindGui.Enabled then return end
+		if input.KeyCode == edit.Key then
+			if CheckCooldown(edit.AbilityId) then return end
+
+			TweenService:Create(textLabel, pressTween, {Position = UDim2.new(0, 0, 0.05, 3)}):Play()
+			TweenService:Create(innerImage, pressTween, {Position = UDim2.new(0.5, 0, 0, 4), ImageColor3 = Color3.fromRGB(122, 122, 122)}):Play()
+
+			local function triggerCD(customTime, customText)
+				Cooldown(edit.AbilityId, customTime or edit.CooldownTime or 2, customText or edit.Text)
+			end
+
+			local suc, err = pcall(edit.Callback, triggerCD)
+			if not suc then warn(err) end
+		end
+	end))
 end
-end
 
-if not MobileOn and CreatedKeybind then
-CreatedKeybind({
-	Text = t"Roll Script",
-	Callback = function()
-		local Players = game:GetService("Players")
-		local AnimationRoll = Instance.new("Animation")
+local AnimationRoll
+local function ExecuteRollAbility(triggerCD)
+	if not AnimationRoll then
+		AnimationRoll = Instance.new("Animation")
 		AnimationRoll.AnimationId = "rbxassetid://16299510063"
-		local LocalPlr = Players.LocalPlayer
-	    if LocalPlr.Character and LocalPlr.Character:FindFirstChild("Humanoid") and LocalPlr.Character.Humanoid.Health > 0 and not LocalPlr.Character:FindFirstChild("HumanoidRootPart"):FindFirstChild("FreezeBV") then
-			Cooldown(2, t"Roll Script")
-	        local humanoid = LocalPlr.Character:WaitForChild("Humanoid")
-	        local hrp = LocalPlr.Character:WaitForChild("HumanoidRootPart")
-	        humanoid.Animator:LoadAnimation(AnimationRoll):Play()
-	        local BV = CreateFreezeBV({Velocity = hrp.CFrame.LookVector * 100, MaxForce = Vector3.new(1e6, 0, 1e6)})
-	        game:GetService("Debris"):AddItem(BV, 0.17)
-	        for _, v in pairs(LocalPlr.Character:GetDescendants()) do
-	            if v:IsA("BasePart") then
-	                v.Massless = true
-	            end
-	        end
-	        task.delay(0.6, function()
-	            if LocalPlr.Character then
-	                for _, v in pairs(LocalPlr.Character:GetChildren()) do
-	                    if v:IsA("BasePart") then
-	                        v.Massless = false
-	                    end
-	                end
-	            end
-	        end)
-	    end
 	end
-})
+	local LocalPlr = Players.LocalPlayer
+	local char = LocalPlr.Character
+	local hum = char and char:FindFirstChild("Humanoid")
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	if hum and hum.Health > 0 and hrp and not hrp:FindFirstChild("FreezeBV") then
+		triggerCD(2)
+		hum.Animator:LoadAnimation(AnimationRoll):Play()
+		local BV = CreateFreezeBV({Velocity = hrp.CFrame.LookVector * 100, MaxForce = Vector3.new(1e6, 0, 1e6)})
+		Debris:AddItem(BV, 0.17)
+		for _, v in pairs(char:GetDescendants()) do
+			if v:IsA("BasePart") then v.Massless = true end
+		end
+		task.delay(0.6, function()
+			if LocalPlr.Character then
+				for _, v in pairs(LocalPlr.Character:GetDescendants()) do
+					if v:IsA("BasePart") then v.Massless = false end
+				end
+			end
+		end)
+	end
+end
+
+local rollLabel = (typeof(t) == "function" and t"Roll Script") or "Roll Script"
+if MobileOn then
+	CreatedButton({
+		ButtonName = "U",
+		AbilityId = "RollAbility",
+		Text = rollLabel,
+		CooldownTime = 2,
+		Callback = ExecuteRollAbility
+	})
+else
+	CreatedKeybind({
+		Name = "U",
+		Key = Enum.KeyCode.U,
+		AbilityId = "RollAbility",
+		Text = rollLabel,
+		CooldownTime = 2,
+		Callback = ExecuteRollAbility
+	})
 end
 
 function ShowButtonU(show)
 	if MobileOn then
-		if game.CoreGui:FindFirstChild("Gui Button Script") then
-			game.CoreGui:FindFirstChild("Gui Button Script").Enabled = show
-		end
+		if ButtonGui then ButtonGui.Enabled = show end
 	else
-		if game.CoreGui:FindFirstChild("Keybind Script") then
-			game.CoreGui:FindFirstChild("Keybind Script").Enabled = show
-		end
+		if KeybindGui then KeybindGui.Enabled = show end
 	end
 end
 
@@ -900,11 +1063,6 @@ function GuiTrackUpdate(enabled, update)
 		end
 	end
 end
-pcall(function()
-	if require then
-		ControlMove = require(game:GetService("Players").LocalPlayer.PlayerScripts:FindFirstChild("ControlModule", true))
-	end
-end)
 ctrl = {f = 0, b = 0, l = 0, r = 0}
 ctrlCould = {f = 0, b = 0, l = 0, r = 0}
 table.insert(_G.ConnectFun, UserInputService.InputBegan:Connect(function(input, gameProcessed)
@@ -956,32 +1114,34 @@ if _G.StartFly == false then
 end
 while _G.StartFly do
 	pcall(function()
-		if game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid") and game.Players.LocalPlayer.Character.Humanoid.RootPart and game.Players.LocalPlayer.Character.HumanoidRootPart:FindFirstChild("VelocityHandler") and game.Players.LocalPlayer.Character.HumanoidRootPart:FindFirstChild("GyroHandler") then
+		if game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid") and game.Players.LocalPlayer.Character.Humanoid:FindFirstChild("RootPart") and game.Players.LocalPlayer.Character.HumanoidRootPart:FindFirstChild("VelocityHandler") and game.Players.LocalPlayer.Character.HumanoidRootPart:FindFirstChild("GyroHandler") then
 			game.Players.LocalPlayer.Character.HumanoidRootPart.VelocityHandler.MaxForce = Vector3.new(9e9,9e9,9e9)
 			game.Players.LocalPlayer.Character.HumanoidRootPart.GyroHandler.MaxTorque = Vector3.new(9e9,9e9,9e9)
 			game.Players.LocalPlayer.Character.Humanoid.PlatformStand = true
 			game.Players.LocalPlayer.Character.HumanoidRootPart.GyroHandler.CFrame = CFrame.new(game.Players.LocalPlayer.Character.HumanoidRootPart.Position, game.Players.LocalPlayer.Character.HumanoidRootPart.Position + game.Workspace.CurrentCamera.CFrame.LookVector)
 			game.Players.LocalPlayer.Character.HumanoidRootPart.VelocityHandler.Velocity = Vector3.new()
-			local RequireMove = ControlMove and ControlMove:GetMoveVector()
+			local ControlMove = safeRequire(game:GetService("Players").LocalPlayer.PlayerScripts, {"PlayerModule", "ControlModule"}, function(control)
+				return control:GetMoveVector()
+			end)
 			local VectorBVRoot = game.Players.LocalPlayer.Character.HumanoidRootPart.VelocityHandler.Velocity
-			if MobileOn then
-				if RequireMove and RequireMove.X > 0 then
-					VectorBVRoot = VectorBVRoot + game.Workspace.CurrentCamera.CFrame.RightVector * (RequireMove.X * _G.SetSpeedFly)
+			if MobileOn and ControlMove then
+				if ControlMove.X > 0 then
+					VectorBVRoot = VectorBVRoot + game.Workspace.CurrentCamera.CFrame.RightVector * (ControlMove.X * _G.SetSpeedFly)
 				end
-				if RequireMove and RequireMove.X < 0 then
-					VectorBVRoot = VectorBVRoot + game.Workspace.CurrentCamera.CFrame.RightVector * (RequireMove.X * _G.SetSpeedFly)
+				if ControlMove.X < 0 then
+					VectorBVRoot = VectorBVRoot + game.Workspace.CurrentCamera.CFrame.RightVector * (ControlMove.X * _G.SetSpeedFly)
 				end
-				if RequireMove and RequireMove.Z > 0 then
-					VectorBVRoot = VectorBVRoot - game.Workspace.CurrentCamera.CFrame.LookVector * (RequireMove.Z * _G.SetSpeedFly)
+				if ControlMove.Z > 0 then
+					VectorBVRoot = VectorBVRoot - game.Workspace.CurrentCamera.CFrame.LookVector * (ControlMove.Z * _G.SetSpeedFly)
 				end
-				if RequireMove and RequireMove.Z < 0 then
-					VectorBVRoot = VectorBVRoot - game.Workspace.CurrentCamera.CFrame.LookVector * (RequireMove.Z * _G.SetSpeedFly)
+				if ControlMove.Z < 0 then
+					VectorBVRoot = VectorBVRoot - game.Workspace.CurrentCamera.CFrame.LookVector * (ControlMove.Z * _G.SetSpeedFly)
 				end
 			else
 				VectorBVRoot = VectorBVRoot + (game.Workspace.CurrentCamera.CFrame.LookVector * (ctrl.f + ctrl.b)) + (game.Workspace.CurrentCamera.CFrame.RightVector * (ctrl.r + ctrl.l))
 			end
 			game.Players.LocalPlayer.Character.HumanoidRootPart.VelocityHandler.Velocity = VectorBVRoot
-		elseif game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid") and game.Players.LocalPlayer.Character.Humanoid.RootPart and (game.Players.LocalPlayer.Character.HumanoidRootPart:FindFirstChild("VelocityHandler") == nil or game.Players.LocalPlayer.Character.HumanoidRootPart:FindFirstChild("GyroHandler") == nil) then
+		elseif game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChildOfClass("Humanoid") and game.Players.LocalPlayer.Character.Humanoid:FindFirstChild("RootPart") and (game.Players.LocalPlayer.Character.HumanoidRootPart:FindFirstChild("VelocityHandler") == nil or game.Players.LocalPlayer.Character.HumanoidRootPart:FindFirstChild("GyroHandler") == nil) then
 			if game.Players.LocalPlayer.Character.HumanoidRootPart:FindFirstChild("VelocityHandler") == nil then
 				local bv = Create("BodyVelocity", {
 					Name = "VelocityHandler",
@@ -1055,45 +1215,14 @@ _G.GetPotion = {
 --- Script ---
 
 spawn(function()
-	repeat task.wait()
-		local networkS = game:GetService("ReplicatedStorage").BACKEND.Lib.Network
-		local success, network = pcall(function()
-			return require(networkS)
-		end)
-		if not success then
-			local decSuccess, source = pcall(decompile, networkS)
-            if decSuccess then
-                local loadSuccess, loaded = pcall(loadstring, source)
-                if loadSuccess and type(loaded) == "function" then
-                    success, network = true, pcall(loaded)
-                end
-            end
-		end
-		if success then
-			_G.Network = network
-		end
-	until _G.Network
-end)
-
-spawn(function()
-	repeat task.wait()
-		local gloveS = game:GetService("ReplicatedStorage").Common.Gloves
-		local success, gloves = pcall(function()
-			return require(gloveS)
-		end)
-		if not success then
-			local decSuccess, source = pcall(decompile, gloveS)
-            if decSuccess then
-                local loadSuccess, loaded = pcall(loadstring, source)
-                if loadSuccess and type(loaded) == "function" then
-                    success, gloves = true, pcall(loaded)
-                end
-            end
-		end
-		if success then
-			_G.Gloves = gloves
-		end
-	until _G.Gloves
+	while true do
+		data = data or game:GetService("ReplicatedStorage").PlayerData:FindFirstChild(game.Players.LocalPlayer.Name)
+		masteryProgress = masteryProgress or (data and data:FindFirstChild("GloveMasteryProgress"))
+	
+		_G.Network = _G.Network or safeRequire(game:GetService("ReplicatedStorage"), {"BACKEND", "Lib", "Network"})
+		_G.Gloves = _G.Gloves or safeRequire(game:GetService("ReplicatedStorage"), {"Common", "Gloves"})
+		task.wait()
+	end
 end)
 
 local data = game:GetService("ReplicatedStorage").PlayerData:FindFirstChild(game.Players.LocalPlayer.Name)
@@ -1133,7 +1262,6 @@ if not game.CoreGui:FindFirstChild("MasteryGui") then
 	        Create("UIStroke", { Color = Color3.fromRGB(80, 80, 100), Transparency = 0.4, Thickness = 1.5 }),
 	        Create("UIDragDetector", {}),
 	        Create("UIScale", { Name = "GuiScale", Scale = 1 }),
-	        -- Top header bar
 	        Create("Frame", {
 	            Name = "Header",
 	            BorderSizePixel = 0,
@@ -1200,7 +1328,6 @@ if not game.CoreGui:FindFirstChild("MasteryGui") then
 	                ZIndex = 3
 	            })
 	        }),
-	        -- Resize handle (bottom-right corner, free drag)
 	        Create("TextButton", {
 	            Name = "ResizeHandle",
 	            BorderSizePixel = 0,
@@ -1214,9 +1341,7 @@ if not game.CoreGui:FindFirstChild("MasteryGui") then
 	        }, {
 	            Create("UICorner", { CornerRadius = UDim.new(0, 4) })
 	        }),
-	        -- Floating +n effects container (outside clip)
 	        Create("Folder", { Name = "PointEffects" }),
-	        -- Info panel
 	        Create("Frame", {
 	            Name = "InfoMastery",
 	            BorderSizePixel = 0,
@@ -1268,7 +1393,6 @@ if not game.CoreGui:FindFirstChild("MasteryGui") then
 	                })
 	            })
 	        }),
-	        -- Glove picker
 	        Create("Frame", {
 	            Name = "GlovePicker",
 	            BorderSizePixel = 0,
@@ -1314,7 +1438,6 @@ if not game.CoreGui:FindFirstChild("MasteryGui") then
 	                })
 	            })
 	        }),
-	        -- Mastery tasks content
 	        Create("Frame", {
 	            Name = "masteryGlove",
 	            BorderSizePixel = 0,
@@ -1934,13 +2057,12 @@ function IsNetworkOwner(Part)
     return Part.ReceiveAge == 0
 end
 function couldfound()
-	GetCloudYour = nil
 	for i,v in pairs(game.Workspace:GetChildren()) do
 	    if v.Name:match(game.Players.LocalPlayer.Name) and v:FindFirstChild("VehicleSeat") then
-	        GetCloudYour = v
+	        return v
 	    end
 	end
-	return GetCloudYour
+	return nil
 end
 function notSlap(part, list)
     if not part then return false end
@@ -2572,7 +2694,16 @@ Loading:SetMessage("Done!")
 Loading:SetDescription("Really!")
 task.wait(1)
 Loading:Continue()
+
+local function ResolvePlaceTitle()
+	if allowedPlaces[game.PlaceId] or getAttributes(workspace, "no_one_shot") or getAttributes(workspace, "killstreak") then
+		return "Slap Battles 👏"
+	end
+	return PlaceTitleMap[game.PlaceId] or t"Azusa Article Hub"
+end
+
 Window = Library:CreateWindow({
+	Title = ResolvePlaceTitle(),
 	Footer = t"Azusa Article Hub Version: 2.0.3",
 	Icon = 83462777349222,
     NotifySide = "Right",
@@ -2602,7 +2733,6 @@ Window = Library:CreateWindow({
     FullscreenBackgroundTransparency = 1,
 })
 if allowedPlaces[game.PlaceId] or getAttributes(workspace, "no_one_shot") or getAttributes(workspace, "killstreak") then
-Window:ChangeTitle("Slap Battles 👏")
 Tabs = {
 	Tab = Window:AddTab(t"Info", "rbxassetid://7734053426"),
     Tab1 = Window:AddTab(t"Script", "rbxassetid://8997387937"),
@@ -3477,7 +3607,7 @@ _G.AntiToggles["Anti Ghost Player"] = Anti2Group:AddToggle("Anti Ghost Player", 
 _G.AntiGhostPlayer = Value
 while _G.AntiGhostPlayer do
 for i,v in pairs(game.Players:GetChildren()) do
-if v ~= game.Players.LocalPlayer.Name and game.Workspace:FindFirstChild(v.Name.."_Body") and game.Workspace[v.Name.."_Body"]:FindFirstChild("Part") then
+if v ~= game.Players.LocalPlayer and game.Workspace:FindFirstChild(v.Name.."_Body") and game.Workspace[v.Name.."_Body"]:FindFirstChild("Part") then
 slapglove(game.Workspace[v.Name.."_Body"].Part)
 end
 end
@@ -3547,17 +3677,15 @@ _G.AntiToggles["Anti Lure"] = Anti2Group:AddToggle("Anti Lure", {
     Callback = function(Value)
 _G.AntiLure = Value
 while _G.AntiLure do
-local function foundlurechar()
-	local lure
-	for i,v in pairs(game.Players.LocalPlayer.Character:GetChildren()) do
-	    if v.Name:lower():find("lure") then
-	        lure = v
-	    end
-	end
-	return lure
+local foundLure
+for i,v in pairs(game.Players.LocalPlayer.Character:GetChildren()) do
+    if v.Name:lower():find("lure") then
+        foundLure = true
+        break
+    end
 end
 for i,v in pairs(game.Workspace:GetChildren()) do
-    if string.find(v.Name, "_lure") and v:FindFirstChild("Root") and v:FindFirstChild("watercircle") and foundlurechar() then
+    if string.find(v.Name, "_lure") and v:FindFirstChild("Root") and v:FindFirstChild("watercircle") and lure then
         local OldCFrame = game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame
         game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = v.Root.CFrame
         wait(0.5)
@@ -3683,11 +3811,13 @@ _G.AntiToggles["Anti Squid"] = Anti2Group:AddToggle("Anti Squid", {
     Callback = function(Value)
 _G.AntiSquid = Value
 if _G.AntiSquid == false then
-game.Players.LocalPlayer.PlayerGui.SquidInk.Enabled = true
+	if game.Players.LocalPlayer.PlayerGui:FindFirstChild("SquidInk") then
+		game.Players.LocalPlayer.PlayerGui.SquidInk.Enabled = true
+	end
 end
 while _G.AntiSquid do
 if game.Players.LocalPlayer.PlayerGui:FindFirstChild("SquidInk") then
-game.Players.LocalPlayer.PlayerGui.SquidInk.Enabled = false
+	game.Players.LocalPlayer.PlayerGui.SquidInk.Enabled = false
 end
 task.wait()
 end
@@ -3971,10 +4101,10 @@ _G.AntiToggles["Anti Pusher"] = Anti2Group:AddToggle("Anti Pusher", {
 _G.AntiPusher = Value
 while _G.AntiPusher do
 for i,v in pairs(game.Workspace:GetChildren()) do
-                    if v.Name == "wall" then
-                        v.CanCollide = false
-                    end
-                end
+    if v.Name == "wall" then
+        v.CanCollide = false
+    end
+end
 task.wait()
 end
     end
@@ -4060,7 +4190,7 @@ _G.AntiToggles["Anti Stun"] = Anti2Group:AddToggle("Anti Stun", {
 _G.AntiStun = Value
 while _G.AntiStun do
 if game.Players.LocalPlayer.Character:FindFirstChild("Humanoid") and game.Workspace:FindFirstChild("Shockwave") and game.Players.LocalPlayer.Character.Ragdolled.Value == false then
-game.Players.LocalPlayer.Character.Humanoid.PlatformStand = false
+	game.Players.LocalPlayer.Character.Humanoid.PlatformStand = false
 end
 task.wait()
 end
@@ -4164,7 +4294,7 @@ if _G.AntiRagdoll then
 			    if r and not isAntiRagdoll then
 		            isAntiRagdoll = true
 		            local t = tick()
-		            while tick() - t <= 0.35 and task.wait() do
+		            while tick() - t <= 0.25 and task.wait() do
 		                if not r or not r.Parent then break end
 		                if not c:FindFirstChild("Ragdolled") or not c.Ragdolled.Value then break end
 		                r.AssemblyLinearVelocity = Vector3.zero
@@ -4396,8 +4526,8 @@ LocalPlayer.CharacterAdded:Connect(function()
 end)
 
 local function TP(cf)
-    if Root then
-        Root.CFrame = cf
+    if Character then
+	    Character:PivotTo(cf)
     end
 end
 
@@ -6077,11 +6207,63 @@ Badge2Group:AddToggle("AutoFram Brick", {
 _G.Brickfarm = Value
 if CheckGlove() == "Brick" then
 if not AddedBrick then
+	local DefaultBrickColor = nil 
+	local function playGreenEffect(textLabel)
+		if not textLabel then return end
+		local originalColor = textLabel.TextColor3
+		local originalSize = textLabel.Size
+		textLabel.TextColor3 = Color3.fromRGB(0, 255, 100)
+		textLabel.Size = UDim2.new(originalSize.X.Scale * 1.25, originalSize.X.Offset, originalSize.Y.Scale * 1.25, originalSize.Y.Offset)
+		local tweenInfo = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+		local tween = game:GetService("TweenService"):Create(textLabel, tweenInfo, {
+			TextColor3 = originalColor,
+			Size = originalSize
+		})
+		tween:Play()
+	end
+
 	AddedBrick = workspace.ChildAdded:Connect(function(child)
-		if child.Name:lower() == "union" and child.Transparency <= 0 and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
-			if game.Players.LocalPlayer.Character:FindFirstChildOfClass("Tool"):FindFirstChild("Glove") and (child.Position - game.Players.LocalPlayer.Character:FindFirstChildOfClass("Tool"):FindFirstChild("Glove").Position).Magnitude <= 2.5 then
-				if game:GetService("Players").LocalPlayer.PlayerGui:FindFirstChild("BRICKCOUNT"):FindFirstChild("ImageLabel"):FindFirstChild("TextLabel") then
-					game:GetService("Players").LocalPlayer.PlayerGui.BRICKCOUNT.ImageLabel.TextLabel.Text += 1
+		if not child:IsA("BasePart") then return end
+		if not child.Name:lower():find("union") or child.Transparency > 0 then return end
+		
+		local char = game:GetService("Players").Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local tool = char and char:FindFirstChildOfClass("Tool")
+		
+		if not (hrp and tool) then return end
+
+		local toolPos = tool:GetPivot().Position
+		if toolPos == Vector3.zero then
+			toolPos = hrp.Position
+		end
+
+		if (child.Position - toolPos).Magnitude <= 8 then
+			local brickGui = LocalPlayer.PlayerGui:FindFirstChild("BRICKCOUNT")
+			local imgLabel = brickGui and brickGui:FindFirstChild("ImageLabel")
+			local textLabel = imgLabel and imgLabel:FindFirstChild("TextLabel")
+			local currentColor = child.Color 
+
+			if DefaultBrickColor == nil then
+				DefaultBrickColor = currentColor
+				if textLabel then
+					textLabel.Text = tostring((tonumber(textLabel.Text) or 0) + 1)
+					playGreenEffect(textLabel)
+				end
+			else
+				local isSameColor = (
+					math.abs(currentColor.R - DefaultBrickColor.R) < 0.01 and
+					math.abs(currentColor.G - DefaultBrickColor.G) < 0.01 and
+					math.abs(currentColor.B - DefaultBrickColor.B) < 0.01
+				)
+
+				if textLabel then
+					if isSameColor then
+						textLabel.Text = tostring((tonumber(textLabel.Text) or 0) + 1)
+						playGreenEffect(textLabel)
+					else
+						textLabel.Text = tostring((tonumber(textLabel.Text) or 0) + 2)
+						playGreenEffect(textLabel)
+					end
 				end
 			end
 		end
@@ -6220,7 +6402,9 @@ function SpawnFarmMastery()
 	end
 	
 	local function enterporter(tp)
-		if not char then return end
+		local player = game.Players.LocalPlayer
+		local char = player.Character
+		if not char or not char:FindFirstChild("HumanoidRootPart") then return end
 		if not char:FindFirstChild("entered") then
 			local portal = workspace.Lobby[tp].TouchInterest.Parent
 			repeat task.wait()
@@ -6993,6 +7177,10 @@ if _G.BonkMastery:match("BONK") then
 		repeat task.wait() until _G.AutoBonkMastery == false or (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - RandomPlayer.Character:FindFirstChild("HumanoidRootPart").Position).Magnitude < 8
 		task.wait(0.25)
 		game:GetService("ReplicatedStorage"):WaitForChild("BONK"):FireServer()
+		local t0 = tick()
+		repeat task.wait()
+			game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(RandomPlayer.Character:FindFirstChild("Head").CFrame * CFrame.new(0, 7, 0))
+		until tick() - t0 >= 0.1 or (RandomPlayer.Character:FindFirstChild("Torso") and RandomPlayer.Character.Torso.Size.Y <= 1.75)
 		if _G.BonkMastery == "BONK + Slap" then
 			wait(0.2)
 			for i = 1, 3 do
@@ -7176,106 +7364,108 @@ Badge3Group:AddToggle("Auto Defense Mastery", {
     Callback = function(Value) 
 _G.AutoDefenseMastery = Value
 if CheckGlove() == "Defense" then
-while _G.AutoDefenseMastery do
-if _G.DefenseMastery == "Slap 20 Player" then
-local Target, Huge = nil, math.huge
-for i,v in pairs(game.Players:GetChildren()) do
-if v ~= game.Players.LocalPlayer and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and v.Character and game.Players.LocalPlayer.Character:FindFirstChild("entered") then
-if v.Character:FindFirstChild("entered") and v.Character:FindFirstChild("HumanoidRootPart") and v.Character:FindFirstChild("stevebody") == nil and v.Character:FindFirstChild("rock") == nil and v.Character.HumanoidRootPart.BrickColor ~= BrickColor.new("New Yeller") and v.Character.Ragdolled.Value == false and v.Character:FindFirstChild("Mirage") == nil then
-if v.Character.Head:FindFirstChild("UnoReverseCard") == nil then
-if (v.Character.HumanoidRootPart.Position - game.Players.LocalPlayer.Character.HumanoidRootPart.Position).Magnitude < Huge then
-Target = v.Character
-end
-end
-end
-end
-end
-if Target then
-game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(Target.HumanoidRootPart.CFrame)
-task.wait(0.3)
-slapglove(Target.HumanoidRootPart)
-wait(0.25)
-end
-elseif _G.DefenseMastery:match("Slap Player From Cude") then
-local Target = nil
-if game.Workspace:FindFirstChild(game.Players.LocalPlayer.Name.."ÅBarrier") then
-for i,v in pairs(game.Players:GetChildren()) do
-if v ~= game.Players.LocalPlayer and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and v.Character and game.Players.LocalPlayer.Character:FindFirstChild("entered") then
-if v.Character:FindFirstChild("entered") and v.Character:FindFirstChild("HumanoidRootPart") and v.Character:FindFirstChild("stevebody") == nil and v.Character:FindFirstChild("rock") == nil and v.Character.HumanoidRootPart.BrickColor ~= BrickColor.new("New Yeller") and v.Character.Ragdolled.Value == false and v.Character:FindFirstChild("Mirage") == nil then
-if v.Character.Head:FindFirstChild("UnoReverseCard") == nil then
-if (v.Character.HumanoidRootPart.Position - game.Workspace:FindFirstChild(game.Players.LocalPlayer.Name.."ÅBarrier").Position).Magnitude < 20 then
-Target = v.Character
-end
-end
-end
-end
-end
-end
-if Target then
-if _G.DefenseMastery == "Slap Player From Cude (TP)" then
-game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(Target.HumanoidRootPart.CFrame)
-wait(0.3)
-slapglove(Target.HumanoidRootPart)
-wait(0.3)
-game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(game.Workspace:FindFirstChild(game.Players.LocalPlayer.Name.."ÅBarrier").CFrame)
-elseif _G.DefenseMastery == "Slap Player From Cude (Walk)" then
-if game.Players.LocalPlayer.Character:FindFirstChild("Humanoid") and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
-for i, v in pairs(game.Players.LocalPlayer.Character:GetChildren()) do
-if v:IsA("Tool") and v:FindFirstChild("Glove") then
-if (v:FindFirstChild("Glove").Position - Target.HumanoidRootPart.Position).Magnitude <= 5 then
-game:GetService("VirtualUser"):ClickButton1(Vector2.new(200, 200))
-else
-game.Players.LocalPlayer.Character.Humanoid:MoveTo(Target.HumanoidRootPart.Position)
-end
-end
-end
-end
-end
-else
-if game.Workspace:FindFirstChild(game.Players.LocalPlayer.Name.."ÅBarrier") then
-if _G.DefenseMastery == "Slap Player From Cude (TP)" then
-game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(game.Workspace:FindFirstChild(game.Players.LocalPlayer.Name.."ÅBarrier").CFrame)
-elseif _G.DefenseMastery == "Slap Player From Cude (Walk)" then
-game.Players.LocalPlayer.Character.Humanoid:MoveTo(game.Workspace:FindFirstChild(game.Players.LocalPlayer.Name.."ÅBarrier").Position)
-end
-end
-end
-elseif _G.DefenseMastery == "Cude Player" then
-if game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
-for i,v in pairs(game.Players:GetChildren()) do
-if v ~= game.Players.LocalPlayer and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and v.Character then
-if v.Character:FindFirstChild("entered") and v.Character:FindFirstChild("HumanoidRootPart") and v.Character:FindFirstChild("stevebody") == nil and v.Character:FindFirstChild("rock") == nil and v.Character.HumanoidRootPart.BrickColor ~= BrickColor.new("New Yeller") and v.Character.Ragdolled.Value == false and v.Character:FindFirstChild("Mirage") == nil then
-if v.Character.Head:FindFirstChild("UnoReverseCard") == nil then
-if game.Players.LocalPlayer.Character:FindFirstChild("entered") then
-if game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
-game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(v.Character:FindFirstChild("Head").CFrame * CFrame.new(0, 7, 0))
-repeat task.wait() until _G.AutoDefenseMastery == false or (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - v.Character:FindFirstChild("HumanoidRootPart").Position).Magnitude < 6
-wait(0.22)
-game:GetService("ReplicatedStorage").Barrier:FireServer(1)
-wait(0.05)
-game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(workspace["SafeBox"].CFrame * CFrame.new(0,5,0))
-task.wait(3.5)
-end
-end
-end
-end
-end
-end
-end
-end
-task.wait()
-end
+	while _G.AutoDefenseMastery do
+		if _G.DefenseMastery == "Slap 20 Player" or _G.DefenseMastery:match("Slap Player From Cude") then
+			_G.TargetDefense, _G.HugeDefense = nil, math.huge
+			BarrierObj = workspace:FindFirstChild(game.Players.LocalPlayer.Name .. "ÅBarrier")
+			BarrierPart, CheckRange, CubeRadius = nil, 0, 0
+			if BarrierObj then
+				BarrierPart = BarrierObj:IsA("BasePart") and BarrierObj or BarrierObj:FindFirstChildWhichIsA("BasePart", true)
+				if BarrierPart then
+					BarrierSize = BarrierObj:IsA("Model") and BarrierObj:GetExtentsSize() or BarrierPart.Size
+					CubeRadius = math.max(BarrierSize.X, BarrierSize.Y, BarrierSize.Z) * 0.5
+					CheckRange = math.clamp(CubeRadius + 5, 4, 20)
+				end
+			end
+			if game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and game.Players.LocalPlayer.Character:FindFirstChild("entered") then
+				for _, v in ipairs(game.Players:GetPlayers()) do
+					if v ~= game.Players.LocalPlayer and v.Character and v.Character:FindFirstChild("HumanoidRootPart") and v.Character:FindFirstChild("Head") and v.Character:FindFirstChild("entered") and not v.Character:FindFirstChild("stevebody") and not v.Character:FindFirstChild("rock") and not v.Character:FindFirstChild("Mirage") and v.Character.HumanoidRootPart.BrickColor ~= BrickColor.new("New Yeller") and (not v.Character:FindFirstChild("Ragdolled") or not v.Character.Ragdolled.Value) and not v.Character.Head:FindFirstChild("UnoReverseCard") then
+						if _G.DefenseMastery == "Slap 20 Player" then
+							Dist = (v.Character.HumanoidRootPart.Position - game.Players.LocalPlayer.Character.HumanoidRootPart.Position).Magnitude
+							if Dist < _G.HugeDefense then
+								_G.HugeDefense = Dist
+								_G.TargetDefense = v.Character
+							end
+						elseif _G.DefenseMastery:match("Slap Player From Cude") and BarrierPart then
+							Dist = (v.Character.HumanoidRootPart.Position - BarrierPart.Position).Magnitude
+							if Dist <= CheckRange and Dist < _G.HugeDefense then
+								_G.HugeDefense = Dist
+								_G.TargetDefense = v.Character
+							end
+						end
+					end
+				end
+			end
+			if _G.TargetDefense and _G.TargetDefense:FindFirstChild("HumanoidRootPart") then
+				if _G.DefenseMastery == "Slap 20 Player" then
+					game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(_G.TargetDefense.HumanoidRootPart.CFrame)
+					task.wait(0.3)
+					slapglove(_G.TargetDefense.HumanoidRootPart)
+					task.wait(0.25)
+				elseif _G.DefenseMastery == "Slap Player From Cude (TP)" and BarrierPart then
+					local Dir = (_G.TargetDefense.HumanoidRootPart.Position - BarrierPart.Position)
+					local DefendPos = BarrierPart.Position + (Dir.Unit * math.min(Dir.Magnitude, math.max(CubeRadius - 1.5, 2)))
+					if (_G.TargetDefense.HumanoidRootPart.Position - DefendPos).Magnitude <= 7 then
+						game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(CFrame.lookAt(DefendPos, _G.TargetDefense.HumanoidRootPart.Position))
+					else
+						game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(_G.TargetDefense.HumanoidRootPart.CFrame)
+					end
+					task.wait(0.25)
+					slapglove(_G.TargetDefense.HumanoidRootPart)
+					task.wait(0.2)
+					if BarrierPart and BarrierPart.Parent then
+						game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(BarrierPart.CFrame)
+					end
+				elseif _G.DefenseMastery == "Slap Player From Cude (Walk)" and game.Players.LocalPlayer.Character:FindFirstChild("Humanoid") and BarrierPart then
+					local Offset = _G.TargetDefense.HumanoidRootPart.Position - BarrierPart.Position
+					local WalkPos = BarrierPart.Position + (Offset.Unit * math.min(Offset.Magnitude, math.min(CubeRadius + 2, CheckRange)))
+					for _, tool in ipairs(game.Players.LocalPlayer.Character:GetChildren()) do
+						if tool:IsA("Tool") and tool:FindFirstChild("Glove") then
+							if (tool.Glove.Position - _G.TargetDefense.HumanoidRootPart.Position).Magnitude <= 6 then
+								game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.lookAt(game.Players.LocalPlayer.Character.HumanoidRootPart.Position, Vector3.new(_G.TargetDefense.HumanoidRootPart.Position.X, game.Players.LocalPlayer.Character.HumanoidRootPart.Position.Y, _G.TargetDefense.HumanoidRootPart.Position.Z))
+								game:GetService("VirtualUser"):ClickButton1(Vector2.new(200, 200))
+							else
+								game.Players.LocalPlayer.Character.Humanoid:MoveTo(WalkPos)
+							end
+						end
+					end
+				end
+			elseif _G.DefenseMastery:match("Slap Player From Cude") and BarrierPart and game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+				DistCenter = (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - BarrierPart.Position).Magnitude
+				if _G.DefenseMastery == "Slap Player From Cude (TP)" and DistCenter > 3 then
+					game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(BarrierPart.CFrame)
+				elseif _G.DefenseMastery == "Slap Player From Cude (Walk)" and game.Players.LocalPlayer.Character:FindFirstChild("Humanoid") and DistCenter > 2 then
+					game.Players.LocalPlayer.Character.Humanoid:MoveTo(BarrierPart.Position)
+				end
+			end
+		elseif _G.DefenseMastery == "Cude Player" and game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and game.Players.LocalPlayer.Character:FindFirstChild("entered") then
+			local RandomPlayer = MasteryPlayers(true)
+			if RandomPlayer then
+				CreateFreezeBV()
+				game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(RandomPlayer.Character.Head.CFrame * CFrame.new(0, 7, 0))
+				repeat task.wait() until not _G.AutoDefenseMastery or not RandomPlayer.Character or not RandomPlayer.Character:FindFirstChild("HumanoidRootPart") or (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - RandomPlayer.Character.HumanoidRootPart.Position).Magnitude < 6
+				task.wait(0.22)
+				game:GetService("ReplicatedStorage").Barrier:FireServer(1)
+				task.wait(0.05)
+				if workspace:FindFirstChild("SafeBox") then
+					game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(workspace.SafeBox.CFrame * CFrame.new(0, 5, 0))
+				end
+				task.wait(3.5)
+			end
+		end
+		task.wait()
+	end
 elseif Value == true then
-Notification(t("You don't have %s equipped", "Defense"), _G.TimeNotify)
-wait(0.05)
-Toggles["Auto Defense Mastery"]:SetValue(false)
+	Notification(t("You don't have %s equipped", "Defense"), _G.TimeNotify)
+	task.wait(0.05)
+	Toggles["Auto Defense Mastery"]:SetValue(false)
 end
     end
 })
 
 Badge3Group:AddDropdown("Tycoon Mastery", {
     Text = t("%s Mastery", "Tycoon"),
-    Values = {"15k Point Die", "Defense Tycoon (Walk)", "Defense Tycoon (TP)", "Kill Player (Tycoon God)"},
+    Values = {"15k Point Die", "Instant Defense Tycoon", "Kill Player (Tycoon God)"},
     Default = "",
     Multi = false,
     Callback = function(Value)
@@ -7289,143 +7479,80 @@ Badge3Group:AddToggle("Auto Tycoon Mastery", {
     Callback = function(Value) 
 _G.AutoTycoonMastery = Value
 if CheckGlove() == "Tycoon" then
-while _G.AutoTycoonMastery do
-if _G.TycoonMastery == "15k Point Die" then
-if game.Players.LocalPlayer.Character:FindFirstChild("entered") then
-if game.Workspace:FindFirstChild("ÅTycoon"..game.Players.LocalPlayer.Name) and game.Workspace["ÅTycoon"..game.Players.LocalPlayer.Name]:GetAttribute("LastCount") < 15000 then
-for _,v in pairs(game.Workspace:GetChildren()) do
-if v.Name:match(game.Players.LocalPlayer.Name) and v:FindFirstChild("Click") then
-fireclickdetector(v.Click.ClickDetector, 0)
-fireclickdetector(v.Click.ClickDetector, 1)
-end
-end
-GuiTrackUpdate(true, {
-	Text = t"Tycoon Your Point\n"..game.Workspace:FindFirstChild("ÅTycoon"..game.Players.LocalPlayer.Name):GetAttribute("LastCount").." / 15000",
-	Size = game.Workspace:FindFirstChild("ÅTycoon"..game.Players.LocalPlayer.Name):GetAttribute("LastCount") / 15000
-})
-elseif game.Workspace:FindFirstChild("ÅTycoon"..game.Players.LocalPlayer.Name) == nil then
-game:GetService("ReplicatedStorage"):WaitForChild("GeneralAbility"):FireServer(CFrame.new(17894, -26.257728576660156, -3579.11279296875, 0.9996822476387024, -1.1041408759515647e-10, 0.02520809881389141, 2.8899729831444176e-10, 1, -7.080715569429685e-09, -0.02520809881389141, 7.085750652890965e-09, 0.9996822476387024))
-spawn(function()
-repeat task.wait()
-game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(workspace["SafeBox"].CFrame * CFrame.new(0,5,0))
-until (game.Workspace:FindFirstChild("ÅTycoon"..game.Players.LocalPlayer.Name) and game.Workspace["ÅTycoon"..game.Players.LocalPlayer.Name]:GetAttribute("LastCount") >= 15000) or (game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("Humanoid") and game.Players.LocalPlayer.Character:FindFirstChild("Humanoid").Health <= 0)
-end)
-wait(1)
-end
-if game.Workspace:FindFirstChild("ÅTycoon"..game.Players.LocalPlayer.Name) and game.Workspace["ÅTycoon"..game.Players.LocalPlayer.Name]:GetAttribute("LastCount") >= 15000 then
-GuiTrackUpdate(false)
-repeat task.wait()
-game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(game.Workspace.DEATHBARRIER.CFrame)
-until game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("Humanoid") and game.Players.LocalPlayer.Character:FindFirstChild("Humanoid").Health <= 0
-end
-end
-elseif _G.TycoonMastery:match("Defense Tycoon") then
-if game.Workspace:FindFirstChild("ÅTycoon"..game.Players.LocalPlayer.Name) then
-local Target = nil
-for i,v in pairs(game.Players:GetChildren()) do
-if v ~= game.Players.LocalPlayer and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and v.Character and game.Players.LocalPlayer.Character:FindFirstChild("entered") then
-if v.Character:FindFirstChild("entered") and v.Character:FindFirstChild("HumanoidRootPart") and v.Character:FindFirstChild("stevebody") == nil and v.Character:FindFirstChild("rock") == nil and v.Character.HumanoidRootPart.BrickColor ~= BrickColor.new("New Yeller") and v.Character.Ragdolled.Value == false and v.Character:FindFirstChild("Mirage") == nil then
-if v.Character.Head:FindFirstChild("UnoReverseCard") == nil then
-if (v.Character.HumanoidRootPart.Position - game.Workspace:FindFirstChild("ÅTycoon"..game.Players.LocalPlayer.Name):FindFirstChild("End").Position).Magnitude < 30 then
-Target = v.Character
-end
-if _G.TycoonMastery == "Defense Tycoon (Walk)" then
-if (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - game.Workspace:FindFirstChild("ÅTycoon"..game.Players.LocalPlayer.Name):FindFirstChild("End").Position).Magnitude > 45 then
-local DstancePlayer = (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - v.Character.HumanoidRootPart.Position).Magnitude
-if DstancePlayer < 75 then
-Target = v.Character
-end
-end
-end
-end
-end
-end
-end
-if Target then
-if _G.TycoonMastery == "Defense Tycoon (Walk)" then
-if game.Players.LocalPlayer.Character:FindFirstChild("Humanoid") and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
-for i, v in pairs(game.Players.LocalPlayer.Character:GetChildren()) do
-if v:IsA("Tool") and v:FindFirstChild("Glove") then
-if (v:FindFirstChild("Glove").Position - Target.HumanoidRootPart.Position).Magnitude <= 5 then
-game:GetService("VirtualUser"):ClickButton1(Vector2.new(200, 200))
-else
-game.Players.LocalPlayer.Character.Humanoid:MoveTo(Target.HumanoidRootPart.Position)
-end
-end
-end
-end
-elseif _G.TycoonMastery == "Defense Tycoon (TP)" then
-game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(Target.HumanoidRootPart.CFrame)
-wait(0.3)
-for i = 1, 1000 do
-slapglove(Target.HumanoidRootPart)
-end
-end
-else
-if game.Workspace:FindFirstChild("ÅTycoon"..game.Players.LocalPlayer.Name):FindFirstChild("End") then
-if _G.TycoonMastery == "Defense Tycoon (Walk)" then
-game.Players.LocalPlayer.Character.Humanoid:MoveTo(game.Workspace:FindFirstChild("ÅTycoon"..game.Players.LocalPlayer.Name):FindFirstChild("End").Position)
-elseif _G.TycoonMastery == "Defense Tycoon (TP)" then
-game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(game.Workspace:FindFirstChild("ÅTycoon"..game.Players.LocalPlayer.Name):FindFirstChild("End").CFrame)
-end
-end
-end
-end
-elseif _G.TycoonMastery == "Kill Player (Tycoon God)" then
-if game.Players.LocalPlayer.Character:FindFirstChild("entered") then
-if game.Workspace:FindFirstChild("ÅTycoon"..game.Players.LocalPlayer.Name) and game.Workspace["ÅTycoon"..game.Players.LocalPlayer.Name]:GetAttribute("LastCount") < 5000 then
-for _,v in pairs(game.Workspace:GetChildren()) do
-if v.Name:match(game.Players.LocalPlayer.Name) and v:FindFirstChild("Click") then
-fireclickdetector(v.Click.ClickDetector, 0)
-fireclickdetector(v.Click.ClickDetector, 1)
-end
-end
-GuiTrackUpdate(true, {
-	Text = t"Tycoon Your Point\n"..game.Workspace:FindFirstChild("ÅTycoon"..game.Players.LocalPlayer.Name):GetAttribute("LastCount").." / 5000",
-	Size = game.Workspace:FindFirstChild("ÅTycoon"..game.Players.LocalPlayer.Name):GetAttribute("LastCount") / 5000
-})
-elseif game.Workspace:FindFirstChild("ÅTycoon"..game.Players.LocalPlayer.Name) == nil then
-game:GetService("ReplicatedStorage"):WaitForChild("GeneralAbility"):FireServer(CFrame.new(17894, -26.257728576660156, -3579.11279296875, 0.9996822476387024, -1.1041408759515647e-10, 0.02520809881389141, 2.8899729831444176e-10, 1, -7.080715569429685e-09, -0.02520809881389141, 7.085750652890965e-09, 0.9996822476387024))
-spawn(function()
-repeat task.wait()
-game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(workspace["SafeBox"].CFrame * CFrame.new(0,5,0))
-until (game.Workspace:FindFirstChild("ÅTycoon"..game.Players.LocalPlayer.Name) and game.Workspace["ÅTycoon"..game.Players.LocalPlayer.Name]:GetAttribute("LastCount") >= 5000) or (game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("Humanoid") and game.Players.LocalPlayer.Character:FindFirstChild("Humanoid").Health <= 0)
-end)
-wait(1)
-end
-if game.Workspace:FindFirstChild("ÅTycoon"..game.Players.LocalPlayer.Name) and game.Workspace["ÅTycoon"..game.Players.LocalPlayer.Name]:GetAttribute("LastCount") >= 5000 then
-GuiTrackUpdate(false)
-if game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
-for i,v in pairs(game.Players:GetChildren()) do
-if v ~= game.Players.LocalPlayer and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and v.Character then
-if v.Character:FindFirstChild("entered") and v.Character:FindFirstChild("HumanoidRootPart") and v.Character:FindFirstChild("stevebody") == nil and v.Character:FindFirstChild("rock") == nil and v.Character.HumanoidRootPart.BrickColor ~= BrickColor.new("New Yeller") and v.Character.Ragdolled.Value == false and v.Character:FindFirstChild("Mirage") == nil then
-if v.Character.Head:FindFirstChild("UnoReverseCard") == nil then
-if game.Players.LocalPlayer.Character:FindFirstChild("entered") then
-if game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
-game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(v.Character:FindFirstChild("HumanoidRootPart").CFrame)
-repeat task.wait() until _G.AutoTycoonMastery == false or (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - v.Character:FindFirstChild("HumanoidRootPart").Position).Magnitude < 6
-wait(0.35)
-slapglove(v.Character:FindFirstChild("HumanoidRootPart"))
-wait(0.05)
-game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(workspace["SafeBox"].CFrame * CFrame.new(0,5,0))
-task.wait(7)
-end
-end
-end
-end
-end
-end
-end
-end
-end
-end
-task.wait()
-end
-GuiTrackUpdate(false)
+	while _G.AutoTycoonMastery do
+		if _G.TycoonMastery == "15k Point Die" or _G.TycoonMastery == "Kill Player (Tycoon God)" then
+			if game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("entered") then
+				if game.Workspace:FindFirstChild("ÅTycoon" .. game.Players.LocalPlayer.Name) and game.Workspace["ÅTycoon" .. game.Players.LocalPlayer.Name]:GetAttribute("LastCount") < (_G.TycoonMastery == "15k Point Die" and 15000 or 5000) then
+					for _, v in pairs(game.Workspace:GetChildren()) do
+						if v.Name:match(game.Players.LocalPlayer.Name) and v:FindFirstChild("Click") then
+							fireclickdetector(v.Click.ClickDetector, 0)
+							fireclickdetector(v.Click.ClickDetector, 1)
+						end
+					end
+					GuiTrackUpdate(true, {
+						Text = t"Tycoon Your Point\n" .. game.Workspace["ÅTycoon" .. game.Players.LocalPlayer.Name]:GetAttribute("LastCount") .. " / " .. (_G.TycoonMastery == "15k Point Die" and 15000 or 5000),
+						Size = game.Workspace["ÅTycoon" .. game.Players.LocalPlayer.Name]:GetAttribute("LastCount") / (_G.TycoonMastery == "15k Point Die" and 15000 or 5000)
+					})
+				elseif not game.Workspace:FindFirstChild("ÅTycoon" .. game.Players.LocalPlayer.Name) then
+					game:GetService("ReplicatedStorage"):WaitForChild("GeneralAbility"):FireServer(CFrame.new(17894, -26.257728576660156, -3579.11279296875, 0.9996822476387024, -1.1041408759515647e-10, 0.02520809881389141, 2.8899729831444176e-10, 1, -7.080715569429685e-09, -0.02520809881389141, 7.085750652890965e-09, 0.9996822476387024))
+					spawn(function()
+						repeat task.wait()
+							game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(workspace.SafeBox.CFrame * CFrame.new(0, 5, 0))
+						until (game.Workspace:FindFirstChild("ÅTycoon" .. game.Players.LocalPlayer.Name) and game.Workspace["ÅTycoon" .. game.Players.LocalPlayer.Name]:GetAttribute("LastCount") >= (_G.TycoonMastery == "15k Point Die" and 15000 or 5000)) or (game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("Humanoid") and game.Players.LocalPlayer.Character.Humanoid.Health <= 0)
+					end)
+					wait(1)
+				end
+
+				if game.Workspace:FindFirstChild("ÅTycoon" .. game.Players.LocalPlayer.Name) and game.Workspace["ÅTycoon" .. game.Players.LocalPlayer.Name]:GetAttribute("LastCount") >= (_G.TycoonMastery == "15k Point Die" and 15000 or 5000) then
+					GuiTrackUpdate(false)
+					if _G.TycoonMastery == "15k Point Die" then
+						repeat task.wait()
+							game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(game.Workspace.DEATHBARRIER.CFrame)
+						until game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("Humanoid") and game.Players.LocalPlayer.Character.Humanoid.Health <= 0
+					elseif game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+						for _, v in pairs(game.Players:GetChildren()) do
+							if v ~= game.Players.LocalPlayer and v.Character and v.Character:FindFirstChild("entered") and v.Character:FindFirstChild("HumanoidRootPart") and not v.Character:FindFirstChild("stevebody") and not v.Character:FindFirstChild("rock") and v.Character.HumanoidRootPart.BrickColor ~= BrickColor.new("New Yeller") and not v.Character.Ragdolled.Value and not v.Character:FindFirstChild("Mirage") and not v.Character.Head:FindFirstChild("UnoReverseCard") and game.Players.LocalPlayer.Character:FindFirstChild("entered") and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+								game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(v.Character.HumanoidRootPart.CFrame)
+								repeat task.wait() until not _G.AutoTycoonMastery or (game.Players.LocalPlayer.Character.HumanoidRootPart.Position - v.Character.HumanoidRootPart.Position).Magnitude < 6
+								wait(0.35)
+								slapglove(v.Character.HumanoidRootPart)
+								wait(0.05)
+								game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(workspace.SafeBox.CFrame * CFrame.new(0, 5, 0))
+								task.wait(7)
+							end
+						end
+					end
+				end
+			end
+		elseif _G.TycoonMastery:match("Defense Tycoon") and game.Workspace:FindFirstChild("ÅTycoon" .. game.Players.LocalPlayer.Name) then
+			_G.TargetTycoon = nil
+			for _, v in pairs(game.Players:GetChildren()) do
+				if v ~= game.Players.LocalPlayer and game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and game.Players.LocalPlayer.Character:FindFirstChild("entered") and v.Character and v.Character:FindFirstChild("entered") and v.Character:FindFirstChild("HumanoidRootPart") and not v.Character:FindFirstChild("stevebody") and not v.Character:FindFirstChild("rock") and v.Character.HumanoidRootPart.BrickColor ~= BrickColor.new("New Yeller") and not v.Character.Ragdolled.Value and not v.Character:FindFirstChild("Mirage") and not v.Character.Head:FindFirstChild("UnoReverseCard") then
+					if (v.Character.HumanoidRootPart.Position - game.Workspace["ÅTycoon" .. game.Players.LocalPlayer.Name].End.Position).Magnitude <= 25 then
+						_G.TargetTycoon = v.Character
+					end
+				end
+			end
+
+			if _G.TargetTycoon then
+				if _G.TycoonMastery == "Instant Defense Tycoon" then
+					game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(_G.TargetTycoon.HumanoidRootPart.CFrame)
+					wait(0.3)
+					for i = 1, 1000 do
+						slapglove(_G.TargetTycoon.HumanoidRootPart)
+					end
+				end
+			elseif game.Workspace["ÅTycoon" .. game.Players.LocalPlayer.Name]:FindFirstChild("End") then
+				game.Players.LocalPlayer.Character:SetPrimaryPartCFrame(game.Workspace["ÅTycoon" .. game.Players.LocalPlayer.Name].End.CFrame)
+			end
+		end
+		task.wait()
+	end
+	GuiTrackUpdate(false)
 elseif Value == true then
-Notification(t("You don't have %s equipped", "Tycoon"), _G.TimeNotify)
-wait(0.05)
-Toggles["Auto Tycoon Mastery"]:SetValue(false)
+	Notification(t("You don't have %s equipped", "Tycoon"), _G.TimeNotify)
+	wait(0.05)
+	Toggles["Auto Tycoon Mastery"]:SetValue(false)
 end
     end
 })
@@ -9170,7 +9297,7 @@ spawn(function()
 				if Players1 and Players1:FindFirstChild("Ragdolled") and Players1.Ragdolled.Value == false then
 					if (root and root1 and (root.Position - root1.Position).Magnitude or 9e9) < 200 then
 						game:GetService("ReplicatedStorage").Shards:FireServer()
-						task.wait(4.87)
+						task.wait(5.75)
 					end
 				end
 			end
@@ -9178,11 +9305,22 @@ spawn(function()
 		task.wait()
 	end
 end)
+spawn(function()
+	while _G.AutoShardMasteryHelp and task.wait() do
+		pcall(function()
+			HelpMasteryJoin({
+				CloneCF = function()
+					if _G.ShardMasteryHelp:find("150 Studs Clone") then
+						return CFrame.new(0, 5, -200)
+					end
+					return CFrame.new(0,5,0)
+				end,
+				MainCF = CFrame.new(0,5,8)
+			})
+		end)
+	end
+end)
 while _G.AutoShardMasteryHelp do
-HelpMasteryJoin({
-	CloneCF = (_G.ShardMasteryHelp:find("Shard Clone") and CFrame.new(0,5,0) or CFrame.new(0, 5, -200)),
-	MainCF = CFrame.new(0,5,8)
-})
 if not _G.Players1CloneHelp then
 	if _G.AutoShardMasteryHelp == "Slap + Shard Clone" then
 		if Players1 and Players2 and Players2:FindFirstChild("entered") and Players1:FindFirstChild("entered") then
@@ -9240,11 +9378,17 @@ spawn(function()
 		task.wait()
 	end
 end)
+spawn(function()
+	while _G.AutoBonkMasteryHelp and task.wait() do
+		pcall(function()
+			HelpMasteryJoin({
+				CloneCF = CFrame.new(0,5,0),
+				MainCF = CFrame.new(0,5,5),
+			})
+		end)
+	end
+end)
 while _G.AutoBonkMasteryHelp do
-HelpMasteryJoin({
-	CloneCF = CFrame.new(0,5,0),
-	MainCF = CFrame.new(0,5,5),
-})
 if Players2 and Players2:FindFirstChild("entered") then
 	if Players1 and Players1:FindFirstChild("entered") and Players1:FindFirstChild("Ragdolled") and Players1.Ragdolled.Value == false then
 		if _G.BonkMasteryHelp == "BONK + Slap" then
@@ -11529,72 +11673,6 @@ game.Workspace.Gravity = Value
 
 local Misc2Group = Tabs.Tab5:AddRightGroupbox("Misc Default")
 
-Misc2Group:AddDropdown("GodMobe", {
-    Text = t"Godmobe",
-    Values = {"Godmode", "Godmode + Invisibility"},
-    Default = "",
-    Multi = false,
-    Callback = function(Value)
-if Value == "Godmode" then
-if game.Players.LocalPlayer.Character:FindFirstChild("entered") == nil then
-firetouchinterest(game.Players.LocalPlayer.Character:WaitForChild("Head"), workspace.Lobby.Teleport1, 0)
-firetouchinterest(game.Players.LocalPlayer.Character:WaitForChild("Head"), workspace.Lobby.Teleport1, 1)
-end
-repeat task.wait() until game.Players.LocalPlayer.Character:FindFirstChildWhichIsA("Tool") or game.Players.LocalPlayer.Backpack:FindFirstChildWhichIsA("Tool")
-for i,v in pairs(game.Players.LocalPlayer.Character:GetChildren()) do
-                        v.Parent = game.LogService
-                    end
-for i,v in pairs(game.Players.LocalPlayer.Backpack:GetChildren()) do
-                        v.Parent = game.LogService
-                    end
-game:GetService("Players").LocalPlayer.Reset:FireServer()
-wait(3.82)
-for i,v in pairs(game.LogService:GetChildren()) do
-                        v.Parent = game.Players.LocalPlayer.Backpack
-                end
-for i,v in pairs(game.Players.LocalPlayer.Backpack:GetChildren()) do
-                        game.Players.LocalPlayer.Character.Humanoid:EquipTool(v)
-                end 
-game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = game.workspace.Origo.CFrame * CFrame.new(0,-5,0)
-elseif Value == "Godmode + Invisibility" then
-if game.Players.LocalPlayer.leaderstats.Slaps.Value >= 666 then
-if game.Players.LocalPlayer.Character:FindFirstChild("entered") == nil then
-firetouchinterest(game.Players.LocalPlayer.Character:WaitForChild("Head"), workspace.Lobby.Teleport1, 0)
-firetouchinterest(game.Players.LocalPlayer.Character:WaitForChild("Head"), workspace.Lobby.Teleport1, 1)
-end
-repeat task.wait() until game.Players.LocalPlayer.Character:FindFirstChildWhichIsA("Tool") or game.Players.LocalPlayer.Backpack:FindFirstChildWhichIsA("Tool")
-for i,v in pairs(game.Players.LocalPlayer.Character:GetChildren()) do
-                        v.Parent = game.LogService
-                    end
-for i,v in pairs(game.Players.LocalPlayer.Backpack:GetChildren()) do
-                        v.Parent = game.LogService
-                end
-game:GetService("Players").LocalPlayer.Reset:FireServer()
-wait(3.82)
-OGlove = CheckGlove()
-fireclickdetector(workspace.Lobby.Ghost.ClickDetector)
-game.ReplicatedStorage.Ghostinvisibilityactivated:FireServer()
-fireclickdetector(workspace.Lobby[OGlove].ClickDetector)
-for i,v in pairs(game.LogService:GetChildren()) do
-                        v.Parent = game.Players.LocalPlayer.Backpack
-                end
-for i,v in pairs(game.Players.LocalPlayer.Backpack:GetChildren()) do
-                        game.Players.LocalPlayer.Character.Humanoid:EquipTool(v)
-                end 
-game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = game.workspace.Origo.CFrame * CFrame.new(0,-5,0)
-wait(0.5)
-for i,v in pairs(game.Players.LocalPlayer.Character:GetChildren()) do
-if v.Name ~= "Humanoid" then
-v.Transparency = 0
-end
-end
-else
-Notification(t"You need 666+ slaps", _G.TimeNotify)
-end
-end
-    end
-})
-
 Misc2Group:AddDropdown("Teleport Place", {
     Text = t"Teleport",
     Values = {"Arena", "Lobby", "Hunter Room", "Tournament", "Brazil", "Island Slapple", "Plate", "Cannon Island", "Keypad", "Cube Of Death", "Moai Island", "Default Arena", "Island 1", "Island 2", "Island 3"},
@@ -12296,6 +12374,9 @@ Misc1Basic:AddToggle("Auto Farm Slap", {
     Default = false, 
     Callback = function(Value) 
 _G.AutoFarmSlap = Value
+if not Value then
+	CreateFreezeBV({Name = "AutoFarmSlapTween", Remove = true})
+end
 while _G.AutoFarmSlap do
     local char = LocalPlayer.Character
     local humanoid = char and char:FindFirstChildOfClass("Humanoid")
@@ -12587,7 +12668,7 @@ wait(3.1)
 end
 while _G.OnAbility and CheckGlove() == "Shard" do
 game:GetService("ReplicatedStorage").Shards:FireServer()
-wait(4.1)
+wait(5.1)
 end
 while _G.OnAbility and CheckGlove() == "fish" do
 game:GetService("ReplicatedStorage").GeneralAbility:FireServer()
@@ -13210,9 +13291,10 @@ Misc1Basic:AddToggle("Infinite Rhythm", {
 _G.RhythmNoteSpam = Value
 if CheckGlove() == "Rhythm" then
 while _G.RhythmNoteSpam do
-game.Players.LocalPlayer.PlayerGui.Rhythm.LocalScript.Disabled = false
-game.Players.LocalPlayer.PlayerGui.Rhythm.LocalScript.Disabled = true
-game.Players.LocalPlayer.Character.Rhythm:Activate()
+game.Players.LocalPlayer.PlayerGui.Rhythm.LocalScript.Disabled = not game.Players.LocalPlayer.PlayerGui.Rhythm.LocalScript.Disabled
+if game.Players.LocalPlayer.Character and game.Players.LocalPlayer.Character:FindFirstChild("Rhythm") then
+	game.Players.LocalPlayer.Character.Rhythm:Activate()
+end
 task.wait()
 end
 elseif Value == true then
@@ -13801,11 +13883,20 @@ function SlapHitbox()
         CanTouch = false,
         CanQuery = false,
         Material = Enum.Material.ForceField,
-        Transparency = 0.5,
-        Color = Color3.fromRGB(255,0,0),
+        Transparency = 0.65,
+        Color = Color3.fromRGB(200, 0, 0),
         CFrame = FinalCFrame,
         Parent = workspace
     })
+    
+	local CurrentBox = Create("SelectionBox", {
+		Adornee = CurrentHitbox,
+		Color3 = Color3.fromRGB(255, 0, 0),
+		LineThickness = 0.05,
+		SurfaceColor3 = Color3.fromRGB(255, 0, 0),
+		SurfaceTransparency = 0.7,
+	})
+	
     local HitPlayer = false
     if workspace:FindFirstChild("cherry_storage") then
         for _, v in pairs(workspace.cherry_storage:GetChildren()) do
@@ -13854,11 +13945,13 @@ function SlapHitbox()
         end
     end
     if HitPlayer then
-        CurrentHitbox.Color = Color3.fromRGB(0,255,0)
-    else
-        CurrentHitbox.Color = Color3.fromRGB(255,0,0)
+        CurrentHitbox.Color = Color3.fromRGB(0, 200, 0)
+        if CurrentBox then
+	        CurrentBox.Color3 = Color3.fromRGB(0, 255, 0)
+			CurrentBox.SurfaceColor3 = Color3.fromRGB(0, 255, 0)
+        end
     end
-    task.delay(0.45, function()
+    task.delay(0.35, function()
         if CurrentHitbox then
             CurrentHitbox:Destroy()
         end
@@ -14015,7 +14108,7 @@ end
 _G.ReachShukuchi = 50
 _G.ShukuchiFriend = "Fight"
 
- Misc1Basic:AddSlider("Reach Shukuchi", {
+Misc1Basic:AddSlider("Reach Shukuchi", {
     Text = t"Reach Shukuchi",
     Default = 50,
     Min = 1,
@@ -14027,7 +14120,7 @@ _G.ReachShukuchi = Value
     end
 })
 
- Misc1Basic:AddDropdown("Shukuchi Friend", {
+Misc1Basic:AddDropdown("Shukuchi Friend", {
     Text = t"Shukuchi Friend",
     Values = {"Fight", "Not Fight"},
     Default = "Fight",
@@ -14175,14 +14268,6 @@ GloveExtendOption = Value
     end
 })
 
-Misc1Basic:AddToggle("Show Hitbox Glove", {
-    Text = t"Show Hitbox Glove",
-    Default = false, 
-    Callback = function(Value)
-_G.ShowHBGlove = Value
-    end
-})
-
 Misc1Basic:AddToggle("Extend Glove", {
     Text = t"Extend Glove",
     Default = false, 
@@ -14224,7 +14309,7 @@ local function GloveReachOn(v)
 		end
 		if GloveReachTo then
 			v:FindFirstChild("Glove").Size = GloveReachTo
-			v:FindFirstChild("Glove").Transparency = _G.ShowHBGlove and 0.5 or (v:FindFirstChild("Glove"):GetAttribute("Original_Transparency") or 1)
+			v:FindFirstChild("Glove").Transparency = 0.5
 		end
     end
 end
@@ -16329,7 +16414,6 @@ table.insert(_G.ConnectFun, game.Workspace.NoChanged.Changed:Connect(function()
 	end
 end))
 elseif game.PlaceId == 11828384869 then
-Window:ChangeTitle("Maze Elude 👁️")
 Tabs = {
     Tab = Window:AddTab("Misc", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -16382,15 +16466,16 @@ game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = game.Workspace._ugc
 end
 end)
 elseif game.PlaceId == 13833961666 then
-Window:ChangeTitle("Boss Bob 💥")
 if workspace:FindFirstChild("VoidPart") == nil then
-local VoidPart = Instance.new("Part", workspace)
-VoidPart.Name = "VoidPart"
-VoidPart.Position = Vector3.new(-36, -3, 16)
-VoidPart.Size = Vector3.new(2000, 1, 2000)
-VoidPart.Anchored = true
-VoidPart.Transparency = 1
-VoidPart.CanCollide = false
+	local VoidPart = Create("Part", {
+		Name = "VoidPart",
+		Position = Vector3.new(-36, -3, 16),
+		Size = Vector3.new(2000, 1, 2000),
+		Anchored = true,
+		Transparency = 1,
+		CanCollide = false,
+		Parent = workspace
+	})
 end
 
 Tabs = {
@@ -16689,8 +16774,6 @@ _G.AntiRagdoll = Value
    SyncToggleState = true
 })
 elseif game.PlaceId == 14422118326 then
-Window:ChangeTitle("Maze Null ☠️")
-
 Tabs = {
     Tab = Window:AddTab("Misc", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -16740,8 +16823,12 @@ Fly(Value)
 
 Misc1Group:AddButton("Teleport Rob Plushie", function()
 game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(4833.31, -214, 800.529)
-wait(1)
-game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = workspace._ugcQuestObjectBobPlushie.Handle.CFrame
+local c0 = os.clock()
+repeat task.wait() until (workspace:FindFirstChild("_ugcQuestObjectBobPlushie") and workspace._ugcQuestObjectBobPlushie:FindFirstChild("Handle")) or os.clock() - c0 <= 6
+wait(0.5)
+if workspace:FindFirstChild("_ugcQuestObjectBobPlushie") and workspace._ugcQuestObjectBobPlushie:FindFirstChild("Handle") then
+	game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = workspace._ugcQuestObjectBobPlushie.Handle.CFrame
+end
 end)
 
 Misc1Group:AddDropdown("Badge", {
@@ -16750,15 +16837,14 @@ Misc1Group:AddDropdown("Badge", {
     Default = "",
     Multi = false,
     Callback = function(Value)
-if Value == "Null" then
-game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(5458, -184, 1822)
-elseif Value == "Tinkever" then
-game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(4833.31, -214, 800.529)
-end
+		if Value == "Null" then
+			game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(5458, -184, 1822)
+		elseif Value == "Tinkever" then
+			game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(4833.31, -214, 800.529)
+		end
     end
 })
 elseif game.PlaceId == 16034567693 then
-Window:ChangeTitle("ADMIN ROOM 💻")
 Tabs = {
     Tab = Window:AddTab("Misc", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -16768,53 +16854,25 @@ local InfoServer1Group = Tabs.Tab:AddLeftGroupbox("Info")
 
 CanYouFps = InfoServer1Group:AddLabel(t"Your Fps [ "..math.floor(workspace:GetRealPhysicsFPS()).." ]", true)
 CanYouPing = InfoServer1Group:AddLabel(t"Your Ping [ "..game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValueString().." ]", true)
-ServerPlayer = InfoServer1Group:AddLabel(t"Player In Server [ "..#game.Players:GetPlayers().." / "..game.Players.MaxPlayers.." ]", true)
 TimeServer = InfoServer1Group:AddLabel(t"Server Time [ "..math.floor(workspace.DistributedGameTime / 60 / 60).." Hour | "..math.floor(workspace.DistributedGameTime / 60) - (math.floor(workspace.DistributedGameTime / 60 / 60) * 60).." Minute | "..math.floor(workspace.DistributedGameTime) - (math.floor(workspace.DistributedGameTime / 60) * 60).." Second ]", true)
 TimeNow = InfoServer1Group:AddLabel(t"Now Time [ "..os.date("%X").." ]", true)
-if tonumber(os.date("%H")) >= 5 and tonumber(os.date("%H")) < 12 then
-AlarmTime = InfoServer1Group:AddLabel(t"Good Morning [ "..tonumber(os.date("%H")).." Hour ]", true)
-elseif tonumber(os.date("%H")) >= 12 and tonumber(os.date("%H")) < 17 then
-AlarmTime = InfoServer1Group:AddLabel(t"Good Afternoon [ "..tonumber(os.date("%H")).." Hour ]", true)
-elseif tonumber(os.date("%H")) >= 17 and tonumber(os.date("%H")) < 21 then
-AlarmTime = InfoServer1Group:AddLabel(t"Good Evening [ "..tonumber(os.date("%H")).." Hour ]", true)
-else
-AlarmTime = InfoServer1Group:AddLabel(t"Good Night [ "..tonumber(os.date("%H")).." Hour ]", true)
-end
-AgeAccYou = InfoServer1Group:AddLabel(t"You Account Age [ "..game.Players.LocalPlayer.AccountAge.." ]", true)
+
+game:GetService("RunService").RenderStepped:Connect(function()
+	if _G.AutoSetInfo then
+		pcall(function()
+			CanYouFps:SetText("Your Fps [ "..math.floor(workspace:GetRealPhysicsFPS()).." ]", true)
+			CanYouPing:SetText("Your Ping [ "..game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValueString().." ]", true)
+			TimeServer:SetText("Server Time [ "..math.floor(workspace.DistributedGameTime / 60 / 60).." Hour | "..math.floor(workspace.DistributedGameTime / 60) - (math.floor(workspace.DistributedGameTime / 60 / 60) * 60).." Minute | "..math.floor(workspace.DistributedGameTime) - (math.floor(workspace.DistributedGameTime / 60) * 60).." Second ]", true)
+			TimeNow:SetText("Now Time [ "..os.date("%X").." ]", true)
+		end)
+	end
+end)
 
 InfoServer1Group:AddToggle("Toggle Set", {
     Text = t"Toggle Return",
     Default = false,
     Callback = function(Value)
 _G.AutoSetInfo = Value
-if _G.AutoSetInfo == true then
-AutoSetInfoServer = game:GetService("RunService").RenderStepped:Connect(function()
-if _G.AutoSetInfo == true then
-CanYouFps:SetText("Your Fps [ "..math.floor(workspace:GetRealPhysicsFPS()).." ]", true)
-CanYouPing:SetText("Your Ping [ "..game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValueString().." ]", true)
-ServerPlayer:SetText("Player In Server [ "..#game.Players:GetPlayers().." / "..game.Players.MaxPlayers.." ]", true)
-TimeServer:SetText("Server Time [ "..math.floor(workspace.DistributedGameTime / 60 / 60).." Hour | "..math.floor(workspace.DistributedGameTime / 60) - (math.floor(workspace.DistributedGameTime / 60 / 60) * 60).." Minute | "..math.floor(workspace.DistributedGameTime) - (math.floor(workspace.DistributedGameTime / 60) * 60).." Second ]", true)
-TimeNow:SetText("Now Time [ "..os.date("%X").." ]", true)
-if tonumber(os.date("%H")) >= 5 and tonumber(os.date("%H")) < 12 then
-AlarmTime:SetText("Good Morning [ "..tonumber(os.date("%H")).." Hour ]", true)
-elseif tonumber(os.date("%H")) >= 12 and tonumber(os.date("%H")) < 17 then
-AlarmTime:SetText("Good Afternoon [ "..tonumber(os.date("%H")).." Hour ]", true)
-elseif tonumber(os.date("%H")) >= 17 and tonumber(os.date("%H")) < 21 then
-AlarmTime:SetText("Good Evening [ "..tonumber(os.date("%H")).." Hour ]", true)
-else
-AlarmTime:SetText("Good Night [ "..tonumber(os.date("%H")).." Hour ]", true)
-end
-AgeAccYou:SetText("You Account Age [ "..game.Players.LocalPlayer.AccountAge.." ]", true)
-end
-end)
-end
-if _G.AutoSetInfo == false then
-if AutoSetInfoServer then
-AutoSetInfoServer:Disconnect()
-AutoSetInfoServer = nil
-return AutoSetInfoServer
-end
-end
     end
 })
 
@@ -16826,22 +16884,25 @@ Misc2Group:AddToggle("Anti Afk", {
     Callback = function(Value)
 _G.AntiAfk = Value
 for i,v in next, getconnections(game.Players.LocalPlayer.Idled) do
-if _G.AntiAfk then
-v:Disable()
-else
-v:Enable()
-end
+	if _G.AntiAfk then
+		v:Disable()
+	else
+		v:Enable()
+	end
 end
     end
 })
 
 Misc2Group:AddButton("Teleport Room", function()
-game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(502, 76, 59)
-wait(4)
-Toggles["Anti Afk"]:SetValue(true)
+if game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+	game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(502, 76, 59)
+	wait(4)
+	if Toggles["Anti Afk"] then
+		Toggles["Anti Afk"]:SetValue(true)
+	end
+end
 end)
 elseif game.PlaceId == 17290438723 then
-Window:ChangeTitle("Frostbite Map Obby 🎿")
 Tabs = {
     Tab = Window:AddTab("Misc", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -16853,30 +16914,32 @@ Misc1Group:AddButton("Teleport Badge", function()
 game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(-554, 177, 56)
 wait(0.7)
 for i,v in ipairs(game:GetService("Workspace"):GetDescendants()) do
-            if v.ClassName == "ProximityPrompt" then
-                v.HoldDuration = 0
-                fireproximityprompt(v)
-            end
-        end
+    if v.ClassName == "ProximityPrompt" then
+        v.HoldDuration = 0
+        fireproximityprompt(v)
+    end
+end
 end)
 elseif game.PlaceId == 18550498098 then
-Window:ChangeTitle("Boss Guide ⚔️")
 if game.Workspace:FindFirstChild("VoidPart") == nil then
-local VoidPart = Instance.new("Part", workspace)
-VoidPart.Position = Vector3.new(538, 55, -231)
-VoidPart.Name = "VoidPart"
-VoidPart.Size = Vector3.new(2048, 11, 2048)
-VoidPart.Anchored = true
-VoidPart.Transparency = 1
-VoidPart.CanCollide = false
-
-local Safe = Instance.new("Part", VoidPart)
-Safe.Position = Vector3.new(595, 120, -330)
-Safe.Name = "Safe"
-Safe.Size = Vector3.new(2000, 10, 2000)
-Safe.Anchored = true
-Safe.Transparency = 0.5 
-Safe.CanCollide = true
+	local VoidPart = Create("Part", {
+		Position = Vector3.new(538, 55, -231),
+		Name = "VoidPart",
+		Size = Vector3.new(2048, 11, 2048),
+		Anchored = true,
+		Transparency = 1,
+		CanCollide = false,
+		Parent = workspace
+	}, {
+		Create("Part", {
+			Position = Vector3.new(595, 120, -330),
+			Name = "Safe",
+			Size = Vector3.new(2000, 10, 2000),
+			Anchored = true,
+			Transparency = 0.5,
+			CanCollide = true,
+		})
+	})
 end
 
 Tabs = {
@@ -16888,24 +16951,41 @@ Tabs = {
 
 local Misc1Group = Tabs.Tab:AddLeftGroupbox("Prepare")
 
-Misc1Group:AddButton("Start Enter + 1 HP", function()
+Misc1Group:AddDropdown("Start Fighter Guide", {
+    Text = t"Start Fighter Guide",
+    Values = {"+1 HB (Heal)", "Nothing"},
+    Default = "",
+    Multi = false,
+    Callback = function(Value)
+		_G.StartFighterBoss = Value
+    end
+})
+
+Misc1Group:AddButton("Start Fighter Guide", function()
+CreateFreezeBV()
 game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(3258, -68, 823)
-wait(2.8)
-game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = game.Workspace["the cube of life"].Part.CFrame
-wait(0.5)
-game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = game.Workspace["Big Heart"].CFrame
-wait(1)
-game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = game.Workspace.ShackLever.Base.CFrame
-wait(0.5)
-for i,v in pairs(game.Workspace:GetDescendants()) do
-	if v.Name == "ShackLever" and v:FindFirstChild("ClickDetector") then
-		fireclickdetector(v.ClickDetector, 0)
-		fireclickdetector(v.ClickDetector, 1)
+task.wait(0.5)
+repeat task.wait(1) until workspace:FindFirstChild("ShackLever", true)
+task.wait(0.5)
+if _G.StartFighterBoss == "+1 HB (Heal)" then
+	repeat task.wait(1) until workspace:FindFirstChild("the cube of life") and workspace["the cube of life"]:FindFirstChild("Part")
+	if workspace:FindFirstChild("the cube of life") and workspace["the cube of life"]:FindFirstChild("Part") then
+		task.wait(0.3)
+		game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = workspace["the cube of life"].Part.CFrame
 	end
+	task.wait(0.3)
+	repeat task.wait(1) until workspace:FindFirstChild("Big Heart")
+	if workspace:FindFirstChild("Big Heart") then
+		task.wait(0.3)
+		game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = game.Workspace["Big Heart"].CFrame
+	end
+	task.wait(0.5)
+	game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = game.Workspace.ShackLever.Base.CFrame
 end
-end):AddButton("Start Enter", function()
-game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(3258, -68, 823)
-wait(2)
+task.delay(2.5, function()
+	CreateFreezeBV({Remove = true})
+end)
+task.wait(0.5)
 for i,v in pairs(game.Workspace:GetDescendants()) do
 	if v.Name == "ShackLever" and v:FindFirstChild("ClickDetector") then
 		fireclickdetector(v.ClickDetector, 0)
@@ -16915,22 +16995,22 @@ end
 end)
 
 Misc1Group:AddButton(t"Teleport Safe", function()
-if game.Workspace.VoidPart:FindFirstChild("Safe") then
-game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = game.Workspace.VoidPart.Safe.CFrame * CFrame.new(0,25,0)
-end
+	if game.Workspace.VoidPart:FindFirstChild("Safe") then
+		game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = game.Workspace.VoidPart.Safe.CFrame * CFrame.new(0,25,0)
+	end
 end):AddButton("Guide", function()
-if game.Workspace.VoidPart:FindFirstChild("Safe") then
-game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = game.Workspace.VoidPart.Safe.CFrame * CFrame.new(0,-40,0)
-end
+	if game.Workspace.VoidPart:FindFirstChild("Safe") then
+		game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = game.Workspace.VoidPart.Safe.CFrame * CFrame.new(0,-40,0)
+	end
 end)
 
 Misc1Group:AddButton("Lever Lobby", function()
 for i,v in pairs(game.Workspace:GetDescendants()) do
-                    if v.Name == "Gate1Lever" and v:FindFirstChild("ClickDetector") then
-fireclickdetector(v.ClickDetector, 0)
-fireclickdetector(v.ClickDetector, 1)
-                    end
-                end
+	if v.Name == "Gate1Lever" and v:FindFirstChild("ClickDetector") then
+		fireclickdetector(v.ClickDetector, 0)
+		fireclickdetector(v.ClickDetector, 1)
+    end
+end
 end)
 
 Misc1Group:AddInput("FlySpeed", {
@@ -16977,7 +17057,7 @@ function slapglove(object)
 end
 
 Misc2Group:AddToggle("Fight Trask", {
-    Text = t"Auto Slap Trask",
+    Text = t"Slap Trask",
     Default = false, 
     Callback = function(Value) 
 _G.BringTrask = Value
@@ -16998,7 +17078,7 @@ end
 })
 
 Misc2Group:AddToggle("Fight Boss Final", {
-    Text = t"Slap  Boss Final",
+    Text = t"Slap Boss Final",
     Default = false, 
     Callback = function(Value) 
 _G.FightBossFinal = Value
@@ -17017,7 +17097,7 @@ end
 })
 
 Misc2Group:AddToggle("Fight Replica", {
-    Text = t"Fight Replica",
+    Text = t"Slap Replica",
     Default = false, 
     Callback = function(Value) 
 _G.FightReplica = Value
@@ -17038,13 +17118,13 @@ end
 })
 
 Misc2Group:AddToggle("Fight Golem", {
-    Text = t"Fight Golem",
+    Text = t"Slap Golem",
     Default = false, 
     Callback = function(Value) 
 _G.FightGolem = Value
 while _G.FightGolem do
 for i,v in pairs(game.Workspace:GetChildren()) do
-	if v.Name:lower() == "golem" or v.Name:lower() == "dungeongolem" then
+	if v.Name:lower():find("golem") then
 		slapglove(v:FindFirstChild("Hitbox") or v:FindFirstChild("Cube.001"))
 	end
 end
@@ -17059,13 +17139,13 @@ end
 })
 
 Misc2Group:AddToggle("Fight All", {
-    Text = t"Fight All",
+    Text = t"Slap All",
     Default = false, 
     Callback = function(Value) 
 _G.FightAll = Value
 while _G.FightAll do
 for i,v in pairs(game.Workspace:GetChildren()) do
-	if v.Name:lower() == "trackglovemissile" or v.Name:lower() == "golem" or v.Name:lower() == "dungeongolem" or v.Name:lower() == "replicanpc" or v.Name:lower() == "guidenpc" then
+	if v.Name:lower() == "trackglovemissile" or v.Name:lower():find("golem") or v.Name:lower():find("npc") then
 		slapglove(v:FindFirstChild("HumanoidRootPart") or v:FindFirstChild("Hitbox") or v:FindFirstChild("Cube.001") or v)
 	end
 end
@@ -17079,7 +17159,7 @@ end
    SyncToggleState = true
 })
 
-Misc2Group:AddButton("Fight Potato", function()
+Misc2Group:AddButton("Slap Potato", function()
 if game.Workspace:FindFirstChild("PotatoLord") and game.Workspace.PotatoLord:FindFirstChild("HumanoidRootPart") then
 	slapglove(game.Workspace.PotatoLord.HumanoidRootPart)
 end
@@ -17107,10 +17187,10 @@ Anti1Group:AddToggle("Anti Sbeve", {
 _G.AntiSbeve = Value
 while _G.AntiSbeve do
 for i,v in pairs(game.Workspace.Sbeves:GetChildren()) do
-                    if v.Name == "sbeveai" then
-                        v.CanTouch = false
-                    end
-                end
+	if v.Name == "sbeveai" then
+		v.CanTouch = false
+	end
+end
 task.wait()
 end
     end
@@ -17123,10 +17203,10 @@ Anti1Group:AddToggle("Anti Wall", {
 _G.AntiWall = Value
 while _G.AntiWall do
 for i,v in pairs(game.Workspace:GetChildren()) do
-                    if v.Name == "PusherWall" then
-                        v.CanCollide = false
-                    end
-                end
+    if v.Name == "PusherWall" then
+        v.CanCollide = false
+    end
+end
 task.wait()
 end
     end
@@ -17221,7 +17301,6 @@ spawn(function()
 	end
 end)
 
-Window:ChangeTitle("Lobby OOG 🐕")
 Tabs = {
 	Tab = Window:AddTab("Misc", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -17336,7 +17415,6 @@ end
     end
 })
 elseif game.PlaceId == 74169485398268 then
-Window:ChangeTitle("Maze Bind 👁️‍🗨️")
 Tabs = {
 	Tab = Window:AddTab("Misc", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -17345,19 +17423,18 @@ Tabs = {
 local Misc1Group = Tabs.Tab:AddLeftGroupbox("Get / Teleport")
 
 Misc1Group:AddButton("Teleport Glove", function()
-if fireclickdetector then
-if game.Workspace:FindFirstChild("Orb") then
-fireclickdetector(game.Workspace.Orb.ClickDetector, 0)
-fireclickdetector(game.Workspace.Orb.ClickDetector, 1)
-end
-elseif not fireclickdetector then
-if game.Workspace:FindFirstChild("Orb") and game.Workspace.Orb:FindFirstChild("Meshes/rock chain glove_defaultglove_cell.001") then
-game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = workspace.Orb["Meshes/rock chain glove_defaultglove_cell.001"].CFrame
-end
+local orb = game.Workspace:FindFirstChild("Orb")
+if orb and orb:FindFirstChild("ClickDetector") then
+	if fireclickdetector then
+		fireclickdetector(orb.ClickDetector, 0)
+		fireclickdetector(orb.ClickDetector, 1)
+	end
+	if orb:FindFirstChild("Meshes/rock chain glove_defaultglove_cell.001") then
+		game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = orb["Meshes/rock chain glove_defaultglove_cell.001"].CFrame
+	end
 end
 end)
 elseif game.PlaceId == 102908326578005 then
-Window:ChangeTitle("OOG Home Jorgis 🏠")
 Tabs = {
 	Tab = Window:AddTab("Misc", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -17393,7 +17470,6 @@ Misc1Group:AddButton("Teleport Door", function()
 game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = workspace.Furniture.finalDoor.Base.Base.CFrame
 end)
 elseif game.PlaceId == 115782629143468 then
-Window:ChangeTitle("Obby TOH 🪜")
 Tabs = {
 	Tab = Window:AddTab("Misc", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -17405,7 +17481,6 @@ Misc1Group:AddButton("Teleport Badge", function()
 	game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(-31, 190, 0)
 end)
 elseif game.PlaceId == 92516899071319 then
-Window:ChangeTitle("Map Dreams 💤")
 Tabs = {
 	Tab = Window:AddTab("Misc", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -17433,7 +17508,6 @@ Misc1Group:AddButton("Pick Up Unstable Artifact", function()
 	workspace["Unstable Artifact"].Handle.CFrame = game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame
 end)
 elseif game.PlaceId == 118650724506449 then
-Window:ChangeTitle("Bad Dreams 💤")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -17445,7 +17519,6 @@ Misc2Group:AddButton("Teleport Badge", function()
 	game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = workspace.rooms["room exit"].EXIT.CFrame
 end)
 elseif game.PlaceId == 97220865182663 then
-Window:ChangeTitle("Boss Mouse 🐀")
 if workspace.Game:FindFirstChild("Buildings") and workspace.Game.Buildings:FindFirstChild("City") and workspace.Game.Buildings.City:FindFirstChild("City") == nil then
 game:GetService("ReplicatedStorage").Remotes.PlaceBuilding:FireServer("City", Vector3.new(4.6566128730773926e-09, 43.496280670166016, -45), 0)
 end
@@ -17480,7 +17553,6 @@ end
     end
 })
 elseif game.PlaceId == 98726100529621 then
-Window:ChangeTitle("Map Obby Hexa 🔰")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -17538,7 +17610,6 @@ end
 end
 end)
 elseif game.PlaceId == 136005148166028 then
-Window:ChangeTitle("Map Designer Roblox 🛠️")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -17632,7 +17703,6 @@ end
 end
 end)
 elseif game.PlaceId == 117232463555132 then
-Window:ChangeTitle("Map Retro Boss ⚔️")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -17691,7 +17761,6 @@ end
 end
 end)
 elseif game.PlaceId == 132277598079047 then
-Window:ChangeTitle("Nightmade Slender 🌑")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -17701,19 +17770,18 @@ local Misc1Group = Tabs.Tab:AddLeftGroupbox("Badge")
 
 Misc1Group:AddButton("Get Badge", function()
 if game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
-for i, v in pairs(workspace:FindFirstChild("Pages"):GetChildren()) do
-if v.Name == "Page" and v:FindFirstChild("Part") then
-game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = v.Part.CFrame
-wait(0.38)
-if fireproximityprompt then
-fireproximityprompt(v.Part:FindFirstChild("ProximityPrompt"))
-end
-end
-end
+	for i, v in pairs(workspace:FindFirstChild("Pages"):GetChildren()) do
+		if v.Name == "Page" and v:FindFirstChild("Part") then
+			game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = v.Part.CFrame
+			wait(0.38)
+			if fireproximityprompt then
+				fireproximityprompt(v.Part:FindFirstChild("ProximityPrompt"))
+			end
+		end
+	end
 end
 end)
 elseif game.PlaceId == 129665246576996 then
-Window:ChangeTitle("Map Egger 🥚")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -17747,7 +17815,6 @@ end
 end
 end)
 elseif game.PlaceId == 136690395520488 then
-Window:ChangeTitle("Friday the 13th 🔪")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -17960,7 +18027,6 @@ until workspace:FindFirstChild("Slasher") == nil
 end
 end)
 elseif game.PlaceId == 89837553336708 then
-Window:ChangeTitle("Map Plunger 🪠")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -17978,7 +18044,6 @@ end
 end
 end)
 elseif game.PlaceId == 75803343514634 then
-Window:ChangeTitle("Shattered Reality ⚔️")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -18098,7 +18163,6 @@ game.Lighting:GetPropertyChangedSignal(i):Connect(function()
 end)
 end
 
-Window:ChangeTitle("Boss Mortis ⚔️")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	Tab1 = Window:AddTab("Boss", "rbxassetid://10734975486"),
@@ -18472,7 +18536,6 @@ end
     end
 })
 elseif game.PlaceId == 106620300132058 then
-Window:ChangeTitle("Plate 🍽️")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -18500,7 +18563,6 @@ if game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
 end
 end)
 elseif game.PlaceId == 92483185275059 then
-Window:ChangeTitle("Maze Pim 🕳️")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -18550,7 +18612,6 @@ task.wait()
 end
 end)
 elseif game.PlaceId == 103505724406848 then
-Window:ChangeTitle("Battles Zombie 🧟‍♂️")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -18600,7 +18661,6 @@ function slapglove(object)
 	end
 end
 
-Window:ChangeTitle("Trick or Skibidi 🍬")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -18668,9 +18728,7 @@ while _G.SlapEntityCandy and task.wait() do
 end
     end
 })
-
 elseif game.PlaceId == 101113181694564 then
-Window:ChangeTitle("Collect Conker 🍎")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -18735,8 +18793,6 @@ end
 if workspace:FindFirstChild("Effects") then
 	workspace:FindFirstChild("Effects"):Destroy()
 end
-Window:ChangeTitle("Boss Jerry ☃️")
-
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -18820,7 +18876,6 @@ if not CoreGui:FindFirstChild("ClickButton") then
 		end)
 	end
 end
-Window:ChangeTitle("SnowBall ☃️")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -18948,7 +19003,6 @@ function InTable(t, value)
 	return false
 end
 
-Window:ChangeTitle("JOB APPLICATION!!! 📦")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -19129,8 +19183,6 @@ MainGroup1:AddButton("Find Glove Sell", function()
 	end
 end)
 elseif game.PlaceId == 86045914443715 then
-Window:ChangeTitle("Car Key 🚗")
-
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -19159,7 +19211,6 @@ if game:GetService("Players").LocalPlayer.Character:FindFirstChild("HumanoidRoot
 end
 end)
 elseif game.PlaceId == 113228834069218 or game.PlaceId == 95356852680586 then
-Window:ChangeTitle("Cosplay Penguins 🐧")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -19295,8 +19346,6 @@ function CheckGloveFind(j)
 	return nil
 end
 			
-Window:ChangeTitle("Find Glove 🔍")
-
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -19451,7 +19500,6 @@ else
 	}
 end
 
-Window:ChangeTitle("Map Tower Defence 🌻")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -19512,7 +19560,6 @@ while task.wait() do
 end
 end)
 elseif game.PlaceId == 128229958211947 then
-Window:ChangeTitle("Chicken Boss 🐣")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -19565,7 +19612,6 @@ CreateFreezeBV({Remove = true})
 Notification(t"Ok, Very done", 5)
 end)
 elseif game.PlaceId == 93981091811742 then
-Window:ChangeTitle("Map Cultivate Glove 🧘")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -19598,7 +19644,6 @@ MainGroup:AddButton("Get Badge", function()
 	end
 end)
 elseif game.PlaceId == 77283826005207 then
-Window:ChangeTitle("Map Opera ⭕")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -19654,7 +19699,6 @@ MainGroup:AddButton("Get Badge", function()
 	end
 end)
 elseif game.PlaceId == 125845699717230 then
-Window:ChangeTitle("Map Doors 🚪")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -19781,7 +19825,6 @@ table.insert(_G.ConnectFun, game:GetService("RunService").RenderStepped:Connect(
 	end
 end))
 
-Window:ChangeTitle("Map Pim Fighter ⚔️")
 Tabs = {
 	Tab = Window:AddTab("Quest", "rbxassetid://4370318685"),
 	Tab1 = Window:AddTab("Fighter", "rbxassetid://10734975486"),
@@ -20063,7 +20106,7 @@ end
     end
 })
 
-Misc1Group:AddButton("Give Inf Mana", function()
+Misc1Group:AddButton(t"Give Inf Mana", function()
 	game:GetService("ReplicatedStorage").Remotes.ManaSpend:FireServer(-math.huge)
 end)
 
@@ -20083,7 +20126,6 @@ _G.AntiDucks = Value
     end
 })
 elseif game.PlaceId == 122902713960550 then
-Window:ChangeTitle("Map Summer ⛱️")
 Tabs = {
 	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
 	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
@@ -20114,6 +20156,685 @@ MainGroup:AddButton("Get Badge", function()
 			game:GetService("ReplicatedStorage"):WaitForChild("Modules"):WaitForChild("Common"):WaitForChild("Dialogue"):WaitForChild("Remotes"):WaitForChild("ResondToDialogue"):FireServer(0)
 		until not Dialogue.Visible or not Dialogue.Parent.Enabled
 		workspace.Camera.CameraSubject = game:GetService("Players").LocalPlayer.Character
+	end
+end)
+elseif game.PlaceId == 78881944976773 then
+function FoundChecklistOrders()
+	for i, v in pairs(game:GetService("Players").LocalPlayer.PlayerGui:GetChildren()) do
+		if v:IsA("ScreenGui") and v.Name:lower():find("presentorders") then
+			for j, k in pairs(v:GetChildren()) do
+				if k:IsA("Frame") and k.Name:lower():find("checklist") then
+					return k
+				end
+			end
+		end
+	end
+	return nil
+end
+
+function OrdersList()
+	local foundOrders = FoundChecklistOrders()
+	local items = {}
+	if foundOrders then
+		for i, v in pairs(foundOrders:GetDescendants()) do
+			if v:IsA("TextLabel") and v.Parent and v.Parent.Parent and v.Parent.Parent.Name:lower():find("present") and not v:FindFirstChild("Strike", true) then	
+				for line in v.Text:gmatch("[^\r\n]+") do
+				    local value = line:match("^%s*-%s+(.+)$")
+				    if value then
+				        value = value:match("^(.-)%s*$")
+				        table.insert(items, value)
+				    end
+				end
+			end
+		end
+	end
+	return items
+end
+
+function PathObject(parent, path)
+	local current = parent
+	for _, name in ipairs(path) do
+		current = current and current:FindFirstChild(name, true)
+	end
+	if not current then return nil end
+	return current
+end
+
+local function TargetGiftBox()
+	local bestBox = nil
+	local maxCount = 0
+	local candidates = {}
+	for _, v in ipairs(workspace:GetChildren()) do
+		if v.Name:lower():find("gift") and v:FindFirstChild("Root") then
+			table.insert(candidates, v)
+			local contents = v:GetAttribute("BoxContents")
+			if typeof(contents) == "string" and contents ~= "" then
+				local validCount = 0
+				for _, item in ipairs(string.split(contents, ",")) do
+					if item:match("%S") then
+						validCount += 1
+					end
+				end
+				if validCount > maxCount then
+					maxCount = validCount
+					bestBox = v
+				end
+			end
+		end
+	end
+	if not bestBox and #candidates > 0 then
+		bestBox = candidates[math.random(1, #candidates)]
+		maxCount = 0
+	end
+	return bestBox, maxCount
+end
+
+function hasWallBetween(fromPos, toPos, ignoreList)
+	local dir = toPos - fromPos
+	if dir.Magnitude <= 0.1 then return false end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = ignoreList or {}
+	params.RespectCanCollide = true
+	return workspace:Raycast(fromPos, dir, params) ~= nil
+end
+
+function getMap()
+	return PathObject(workspace, {"KrampusNightMap"})
+end
+
+_G.GetOldBright = {
+	["Old"] = {
+		Brightness = game.Lighting.Brightness,
+		ClockTime = game.Lighting.ClockTime,
+		FogEnd = game.Lighting.FogEnd,
+		FogStart = game.Lighting.FogStart,
+		GlobalShadows = game.Lighting.GlobalShadows,
+		OutdoorAmbient = game.Lighting.OutdoorAmbient
+	},
+	["New"] = {
+		Brightness = 2,
+		ClockTime = 14,
+		FogEnd = 200000,
+		FogStart = 100000,
+		GlobalShadows = false,
+		OutdoorAmbient = Color3.fromRGB(128, 128, 128)
+	}
+}
+
+_G.Safe = true
+_G.SafeDistance = _G.SafeDistance or 40
+if _G.SafeCheckWall == nil then
+	_G.SafeCheckWall = true
+end
+table.insert(_G.ConnectFun, game:GetService("RunService").Heartbeat:Connect(function()
+	local map = getMap()
+	if map then
+		for i, v in pairs(map:GetChildren()) do
+			if v.Name == "Barriers" or v.Name == "InviWalls" then
+				v:Destroy()
+			end
+		end
+	end
+
+	local safePart = workspace:FindFirstChild("Auto Safe (yourself)")
+	if safePart and safePart:IsA("BasePart") then
+		safePart.Anchored = true
+		safePart.CanCollide = false
+		safePart.CanQuery = false
+		safePart.Transparency = 0.5
+	end
+
+	if _G.FullBright then
+		for i, v in pairs(_G.GetOldBright.New) do
+			game.Lighting[i] = v
+		end
+	end
+
+	if _G.AutoSafe then
+		local character = game.Players.LocalPlayer.Character
+		if character and character:FindFirstChild("HumanoidRootPart") and character:FindFirstChildOfClass("Humanoid") then
+			if character:FindFirstChildOfClass("Humanoid").Health > 0 then
+				if not safePart then
+					safePart = Create("Part", {
+						Name = "Auto Safe (yourself)",
+						Anchored = true,
+						CanCollide = false,
+						CanQuery = false,
+						Transparency = 0.65,
+						CFrame = character.HumanoidRootPart.CFrame,
+						Size = Vector3.new(1, 1, 1),
+						Parent = workspace
+					}, {
+						Create("Highlight", {
+							DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,
+							OutlineColor = Color3.fromRGB(0, 255, 170),
+							OutlineTransparency = 0,
+							FillColor = Color3.fromRGB(0, 255, 170),
+							FillTransparency = 0.4
+						}),
+						Create("SelectionBox", {
+							Color3.fromRGB(0, 255, 170),
+							LineThickness = 0.05,
+							SurfaceTransparency = 0.8,
+							SurfaceColor3 = Color3.fromRGB(0, 255, 170)
+						})
+					})
+				end
+
+				local krampus = workspace:FindFirstChild("Krampus")
+				local krampusRoot = krampus and krampus:FindFirstChild("RootPart")
+				local safeDist = tonumber(_G.SafeDistance) or 40
+				local checkWall = (_G.SafeCheckWall ~= false)
+				local isBossSafe = true
+
+				if safePart and krampusRoot then
+					local distBoss = (krampusRoot.Position - safePart.Position).Magnitude
+					local wallBoss = checkWall and hasWallBetween(krampusRoot.Position, safePart.Position, {character, safePart, krampus}) or false
+					isBossSafe = (distBoss >= safeDist) or wallBoss
+				end
+
+				if not isBossSafe then
+					_G.Safe = false
+					_G.ReturnedOnce = false
+					if not _G.OldCFrame then
+						_G.OldCFrame = character.HumanoidRootPart.CFrame
+						safePart.CFrame = _G.OldCFrame
+					end
+					if map and map:FindFirstChild("Shelves") then
+						for _, v in ipairs(map.Shelves:GetChildren()) do
+							if v:IsA("Model") and v.Name:lower():find("factoryshelf") then
+								local ShelfCF, ShelfSize = v:GetBoundingBox()
+								local TopPos = ShelfCF.Position + Vector3.new(0, (ShelfSize.Y / 2) + 3, 0)
+								local LookVec = character.HumanoidRootPart.CFrame.LookVector
+								character:PivotTo(CFrame.lookAt(TopPos, TopPos + LookVec))
+								break
+							end
+						end
+					end
+				else
+					if _G.OldCFrame and not _G.ReturnedOnce then
+						if (character.HumanoidRootPart.Position - _G.OldCFrame.Position).Magnitude <= 5 then
+							_G.Safe = true
+							_G.ReturnedOnce = true
+							_G.OldCFrame = nil
+							_G.TeleportOnly = false
+						else
+							character:PivotTo(_G.OldCFrame)
+							if (character.HumanoidRootPart.Position - _G.OldCFrame.Position).Magnitude <= 5 then
+								_G.Safe = true
+								_G.ReturnedOnce = true
+								_G.OldCFrame = nil
+								_G.TeleportOnly = false
+							else
+								_G.Safe = false
+							end
+						end
+					else
+						_G.Safe = true
+						_G.TeleportOnly = false
+						safePart.CFrame = character.HumanoidRootPart.CFrame
+					end
+				end
+			end
+		end
+	else
+		if safePart then
+			safePart:Destroy()
+		end
+	end
+end))
+
+Tabs = {
+	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
+	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
+}
+
+local JobsGroup = Tabs.Tab:AddLeftGroupbox("Jobs Application")
+
+JobsGroup:AddButton("Auto Pick Orders", function()
+	local Players = game:GetService("Players")
+	local lp = Players.LocalPlayer
+	local char = lp.Character
+	if not (char and char:FindFirstChild("HumanoidRootPart")) then return end
+	
+	if _G.AutoOrdersLoading then
+		Notification("Don't click again", 5)
+		return
+	end
+	
+	if not _G.Safe then return end
+	_G.AutoOrdersLoading = true
+	task.delay(5, function()
+		_G.AutoOrdersLoading = false
+	end)
+	
+	local function WaitSafe(resumePos)
+		if _G.Safe then return end
+		local hrp = char:FindFirstChild("HumanoidRootPart")
+		local savedPos = resumePos or (hrp and hrp.Position)
+		while true do
+			repeat task.wait() until _G.Safe
+			task.wait(0.5)
+			hrp = char:FindFirstChild("HumanoidRootPart")
+			if _G.Safe and hrp then
+				if not savedPos or (hrp.Position - savedPos).Magnitude <= 5.5 then
+					break
+				else
+					char:PivotTo(CFrame.new(savedPos))
+					task.wait(0.15)
+					if _G.Safe and (hrp.Position - savedPos).Magnitude <= 5.5 then
+						break
+					end
+				end
+			end
+		end
+	end
+	
+	local function CheckTool(list, timeout, isPattern)
+		if not char then return nil end
+		local c0 = os.clock()
+		timeout = timeout or 0
+		repeat task.wait()
+			WaitSafe()
+			for _, v in ipairs(char:GetChildren()) do
+				local name = v.Name:lower()
+				if isPattern then
+					for _, kw in ipairs(list) do
+						if name:find(kw) then return v end
+					end
+				else
+					if table.find(list, name) then return v end
+				end
+			end
+			if timeout <= 0 then break end
+		until os.clock() - c0 >= timeout
+		return nil
+	end
+	
+	local function UseStation(targets, promptName, minDist)
+		if not targets then return nil end
+		local list = typeof(targets) == "table" and targets or {targets}
+		if #list == 0 then return nil end
+		minDist = minDist or 50
+		local part = nil
+		while not part do
+			WaitSafe()
+			local hasValid = false
+			local krampus = workspace:FindFirstChild("Krampus")
+			local kRoot = krampus and krampus:FindFirstChild("RootPart")
+			local fallbackObj = nil
+			local nearestDist = math.huge
+	
+			for _, obj in ipairs(list) do
+				if obj and obj.Parent then
+					hasValid = true
+					if kRoot then
+						local dist = (kRoot.Position - obj.Position).Magnitude
+						if dist >= minDist then
+							part = obj
+							break
+						elseif dist < nearestDist then
+							nearestDist = dist
+							fallbackObj = obj
+						end
+					else
+						part = obj
+						break
+					end
+				end
+			end
+	
+			if not hasValid then
+				return nil
+			end
+	
+			if not part and fallbackObj then
+				repeat task.wait(0.1)
+					WaitSafe()
+				until not fallbackObj.Parent or not kRoot or (kRoot.Position - fallbackObj.Position).Magnitude >= minDist
+	
+				if fallbackObj.Parent then
+					part = fallbackObj
+				end
+			elseif not part then
+				task.wait(0.1)
+			end
+		end
+	
+		local cf, s = part.CFrame, part.Size
+		local h = (math.abs(cf.XVector.Y) * s.X + math.abs(cf.YVector.Y) * s.Y + math.abs(cf.ZVector.Y) * s.Z) / 2 + 3
+		local topPos = Vector3.new(cf.Position.X, cf.Position.Y + h, cf.Position.Z)
+	
+		WaitSafe()
+		char:PivotTo(CFrame.new(topPos))
+		repeat task.wait()
+			WaitSafe(topPos)
+		until not part.Parent or (char.HumanoidRootPart.Position - part.Position).Magnitude <= 10
+	
+		if not part.Parent then return nil end
+		task.wait(0.45)
+		WaitSafe(topPos)
+		if fireproximityprompt and part:FindFirstChild(promptName) then
+			fireproximityprompt(part[promptName], 0)
+			fireproximityprompt(part[promptName], 1)
+		end
+		return part
+	end
+	
+	local getList = OrdersList()
+	if not getList or #getList <= 0 then
+		Notification("No one orders", 6)
+	end
+	if getList and #getList > 0 then
+		for _, v in ipairs(getList) do
+			if typeof(v) == "string" then
+				local lv = v:lower()
+				local map = getMap()
+				if map then
+					local putKeys = nil
+					if lv:find("rob") or lv:find("bob") or lv:find("snow peep") then
+						putKeys = {"bob", "rob", "snowpeep"}
+						if not CheckTool(putKeys, 0) then
+							local PlushieBox = PathObject(map, {"Stations", "PresentStations", "PlushieBox"})
+							local StuffingBox = PathObject(map, {"Stations", "PresentStations", "StuffingBox", "StuffingPoint"})
+							if PlushieBox and StuffingBox then
+								local plushies = {}
+								for _, u in ipairs(PlushieBox:GetChildren()) do
+									if u:IsA("BasePart") and lv:find(u.Name:gsub("Take", ""):lower():gsub("snowpeep", "snow peep")) then
+										table.insert(plushies, u)
+									end
+								end
+								repeat task.wait()
+									local plushiesSafe = UseStation(plushies, "TakePrompt", 20)
+									if plushiesSafe then
+										if CheckTool({"unstuffed"}, 5, true) then
+											UseStation(StuffingBox, "StuffPrompt", 20)
+										end
+									end
+								until CheckTool(putKeys, 3.6)
+							end
+						end
+					elseif lv:find("candy%s*cane") then
+						putKeys = {"candycane"}
+						local c0 = os.clock()
+						repeat task.wait(0.1)
+							if not CheckTool(putKeys, 0) then
+								local candyBox, candyBox1 = PathObject(map, {"CandyCaneBox2"}), PathObject(map, {"CandyCaneBox"})
+								local candyList = {}
+								if candyBox and candyBox:FindFirstChild("TakeCandyCane") then
+									table.insert(candyList, candyBox.TakeCandyCane)
+								end
+								if candyBox1 and candyBox1:FindFirstChild("TakeCandyCane") then
+									table.insert(candyList, candyBox1.TakeCandyCane)
+								end
+								UseStation(candyList, "TakePrompt", 20)
+							end
+						until CheckTool(putKeys, 0) or os.clock() - c0 >= 5
+					elseif lv:find("gingerbread") then
+						putKeys = {"gingerbread"}
+						if not CheckTool(putKeys, 0) then
+							local c0 = os.clock()
+							repeat task.wait(0.1)
+								WaitSafe() 
+								if not CheckTool({"dough"}, 0) then
+									local fridges = {}
+									for _, l in ipairs(map:GetChildren()) do
+										if l:IsA("Model") then
+											for _, c in ipairs(l:GetChildren()) do
+												if c.Name:lower():find("fridge", 1, true) and c:FindFirstChild("OpenFridge") then
+													table.insert(fridges, c.OpenFridge)
+												end
+											end
+										end
+									end
+									UseStation(fridges, "TakePrompt", 20)
+								end
+							until CheckTool({"dough"}, 0) or os.clock() - c0 >= 3.7
+							task.wait(0.5)
+						end
+						local PresentStations = PathObject(map, {"Stations", "PresentStations"})
+						if PresentStations and CheckTool({"dough"}, 0) then
+							local ovens = {}
+							for _, l in ipairs(PresentStations:GetChildren()) do
+								if l:IsA("Model") and l.Name:lower():find("oven") and l:FindFirstChild("OvenDoor") then
+									if l.OvenDoor:FindFirstChild("BakePrompt") and l.OvenDoor.BakePrompt:GetAttribute("IsAvailable") then
+										table.insert(ovens, l.OvenDoor)
+									end
+								end
+							end
+							local usedOven = UseStation(ovens, "BakePrompt", 20)
+							if usedOven then
+								local c1 = os.clock()
+								repeat task.wait(0.1)
+									WaitSafe()
+								until (usedOven:FindFirstChild("TakeOutPrompt") and usedOven.TakeOutPrompt:GetAttribute("IsAvailable")) or os.clock() - c1 >= 18.5
+								if usedOven:FindFirstChild("TakeOutPrompt") and usedOven.TakeOutPrompt:GetAttribute("IsAvailable") then
+									UseStation(usedOven, "TakeOutPrompt", 20)
+								end
+							end
+						end
+					end
+					if putKeys and CheckTool(putKeys, 6) then
+						local targetBox = TargetGiftBox()
+						if targetBox and targetBox:FindFirstChild("Root") and targetBox.Root:FindFirstChild("AddToBoxPrompt") then
+							UseStation(targetBox.Root, "AddToBoxPrompt", 20)
+						end
+					end
+					task.wait(0.6)
+				end
+			end
+		end
+	end
+	_G.AutoOrdersLoading = false
+end)
+
+JobsGroup:AddButton("Auto Put Gifts", function()
+	local Players = game:GetService("Players")
+	local lp = Players.LocalPlayer
+	local char = lp.Character
+	if not (char and char:FindFirstChild("HumanoidRootPart")) then return end
+	
+	if _G.AutoOrdersLoading then
+		Notification("Don't click again")
+		return
+	end
+	
+	local map = getMap()
+	local function foundGiftTool()
+		if not char then return false end
+		for i, v in pairs(char:GetChildren()) do
+			if v.Name:lower():find("gift") then
+				return true
+			end
+		end
+		return false
+	end
+	if not foundGiftTool() then
+		local targetBox = TargetGiftBox()
+		if targetBox and targetBox:FindFirstChild("Root") and targetBox.Root:FindFirstChild("PickupPrompt") then
+			local cf, s = targetBox.Root.CFrame, targetBox.Root.Size
+			local h = (math.abs(cf.XVector.Y) * s.X + math.abs(cf.YVector.Y) * s.Y + math.abs(cf.ZVector.Y) * s.Z) / 2 + 3
+			local topPos = Vector3.new(cf.Position.X, cf.Position.Y + h, cf.Position.Z)
+			char:PivotTo(CFrame.new(topPos))
+			local c0 = os.clock()
+			repeat task.wait() until (char.HumanoidRootPart.Position - targetBox.Root.Position).Magnitude <= 5.5 or os.clock() - c0 >= 3.5
+			task.wait(0.4)
+			if fireproximityprompt and targetBox.Root:FindFirstChild("PickupPrompt") then
+				fireproximityprompt(targetBox.Root["PickupPrompt"], 0)
+				fireproximityprompt(targetBox.Root["PickupPrompt"], 1)
+			end
+			task.wait(0.35)
+		end
+	end
+	if foundGiftTool() then
+		local zonePut = PathObject(map, {"Stations", "Sleigh", "Sleigh", "LoadZone"})
+		local oldCF = char.HumanoidRootPart.CFrame
+		if zonePut then
+			char:PivotTo(zonePut.CFrame)
+			task.delay(1.5, function()
+				char:PivotTo(oldCF)
+			end)
+			local c0 = os.clock()
+			repeat task.wait() until (char.HumanoidRootPart.Position - zonePut.Position).Magnitude <= 5.5 or os.clock() - c0 >= 2
+			task.wait(0.4)
+			if fireproximityprompt and zonePut.Parent:FindFirstChildWhichIsA("ProximityPrompt", true) then
+				fireproximityprompt(zonePut.Parent:FindFirstChildWhichIsA("ProximityPrompt", true), 0)
+				fireproximityprompt(zonePut.Parent:FindFirstChildWhichIsA("ProximityPrompt", true), 1)
+			end
+		end
+	end
+end)
+
+local MiscGroup = Tabs.Tab:AddRightGroupbox("Misc")
+
+MiscGroup:AddToggle("Auto Safe", {
+    Text = t"Auto Safe",
+    Default = false, 
+    Callback = function(Value) 
+_G.AutoSafe = Value
+if not Value and not _G.Safe then
+	_G.Safe = true
+end
+    end
+})
+
+MiscGroup:AddToggle("Safe Check Wall", {
+    Text = t"Safe Check Wall",
+    Default = false, 
+    Callback = function(Value) 
+_G.SafeCheckWall = Value
+    end
+})
+
+MiscGroup:AddSlider("Safe Range", {
+    Text = t"Safe Distance Boss",
+    Default = 50,
+    Min = 15,
+    Max = 70,
+    Rounding = 1,
+    Compact = true,
+    Callback = function(Value)
+_G.SafeDistance = Value
+    end
+})
+
+MiscGroup:AddToggle("No Cooldown Proximity", {
+    Text = t"No Cooldown Proximity",
+    Default = false, 
+    Callback = function(Value) 
+_G.NoCooldownProximity = Value
+if _G.NoCooldownProximity == true then
+for i, v in pairs(workspace:GetDescendants()) do
+if v.ClassName == "ProximityPrompt" then
+v.HoldDuration = 0
+end
+end
+else
+if CooldownProximity then
+CooldownProximity:Disconnect()
+CooldownProximity = nil
+end
+end
+CooldownProximity = workspace.DescendantAdded:Connect(function(Cooldown)
+if _G.NoCooldownProximity == true then
+if Cooldown:IsA("ProximityPrompt") then
+Cooldown.HoldDuration = 0
+end
+end
+end)
+    end
+})
+
+MiscGroup:AddToggle("Full Bright", {
+    Text = t"Full Bright",
+    Default = false, 
+    Callback = function(Value) 
+_G.FullBright = Value
+    end
+})
+
+MiscGroup:AddToggle("No Fog", {
+    Text = t"No Fog",
+    Default = false, 
+    Callback = function(Value) 
+_G.Nofog = Value
+while _G.Nofog do
+for i, v in pairs(game:GetService("Lighting"):GetChildren()) do
+	if v.ClassName == "Atmosphere" then
+		v.Density = 0
+		v.Haze = 0
+	end
+end
+task.wait()
+end
+for i, v in pairs(game:GetService("Lighting"):GetChildren()) do
+	if v.ClassName == "Atmosphere" then
+		v.Density = 0.3
+		v.Haze = 1
+	end
+end
+    end
+})
+
+elseif game.PlaceId == 109531711255421 then
+table.insert(_G.ConnectFun, game:GetService("RunService").Heartbeat:Connect(function()
+	if game.Players.LocalPlayer.CameraMode ~= Enum.CameraMode.Classic then
+        game.Players.LocalPlayer.CameraMode = Enum.CameraMode.Classic
+    end
+    for i, v in pairs(game.Players.LocalPlayer.Character:GetChildren()) do
+		if v:IsA("BasePart") and v.Name ~= "HumanoidRootPart" then
+		    if v:FindFirstChild("Ragdolled") and v.Ragdolled.Value then
+				v.AssemblyLinearVelocity = Vector3.new(0, 0, 0)
+				v.CFrame = CFrame.new(-72, 64, -67)
+			end
+			v.LocalTransparencyModifier = 1
+		end
+    end
+end))
+
+Tabs = {
+	Tab = Window:AddTab("Main", "rbxassetid://4370318685"),
+	["UI Settings"] = Window:AddTab("UI Settings", "rbxassetid://7733955511")
+}
+
+local MainGroup = Tabs.Tab:AddLeftGroupbox("Main")
+
+MainGroup:AddButton("Get Badge", function()
+	while task.wait() do
+		local foundEnemy = false
+		if game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+		    local OldCFrame = game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame
+		    for i, v in pairs(workspace.Enemies:GetChildren()) do
+		        if not (v and v.Parent and v:FindFirstChild("Humanoid") and v:FindFirstChild("HumanoidRootPart")) then
+		            continue
+		        end
+				while task.wait() do
+					if not game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then break end
+			        if v.Humanoid.Health <= 0 then break end
+			        if v.HumanoidRootPart.CFrame.Y < 30 then break end
+			        if (v.HumanoidRootPart.Position - Vector3.new(-72, 64, -67)).Magnitude > 180 then break end
+			        foundEnemy = true
+		            game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = v.HumanoidRootPart.CFrame * CFrame.new((math.random() - 0.5) * 2 * 0.5, 1, (math.random() - 0.5) * 2 * 0.5) * CFrame.Angles(math.rad(math.random(-180, 180)), math.rad(math.random(-180, 180)), 0)
+		            game.Players.LocalPlayer.Character.HumanoidRootPart.AssemblyLinearVelocity = Vector3.new(1000, -60, 0)
+		            task.wait()
+		        end
+	
+		        if game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") and originalCFrame then
+					local t0 = tick()
+					while tick() - t0 <= 0.1 and task.wait() do
+			            game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = originalCFrame
+			            game.Players.LocalPlayer.Character.HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+					end
+		        end
+		    end
+		end
+	    if not foundEnemy then
+	        if game.Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+	            game.Players.LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(-72, 64, -67)
+			    game.Players.LocalPlayer.Character.HumanoidRootPart.AssemblyLinearVelocity = Vector3.zero
+	        end
+	    end
 	end
 end)
 end
@@ -20267,9 +20988,9 @@ _G.TimeNotify = Value
 
 local HttpService = game:GetService("HttpService")
 local function getConfigFile()
-	if readfile and isfile and isfile(Translate) then
+	if readfile and isfile and isfile(TranslateFile) then
 		local success, result = pcall(function()
-			return HttpService:JSONDecode(readfile(Translate))
+			return HttpService:JSONDecode(readfile(TranslateFile))
 		end)
 		if success and type(result) == "table" then return result end
 	end
@@ -20286,10 +21007,10 @@ if writefile then
 	local TranslateFile = getConfigFile()
 	TranslateFile.AutoTranslate = Value
 	local encodeSuccess, encodedStr = pcall(function()
-		return HttpService:JSONEncode(TranslateFile, true)
+		return HttpService:JSONEncode(TranslateFile)
 	end)
 	if encodeSuccess then
-		writefile(Translate, encodedStr)
+		writefile(TranslateFile, encodedStr)
 	end
 end
     end
@@ -20305,10 +21026,10 @@ MenuGroup:AddDropdown("Translate", {
 			local TranslateFileH = getConfigFile()
 			TranslateFileH.Translate = Value
 			local encodeSuccess, encodedStr = pcall(function()
-				return HttpService:JSONEncode(TranslateFileH, true)
+				return HttpService:JSONEncode(TranslateFileH)
 			end)
 			if encodeSuccess then
-				writefile(Translate, encodedStr)
+				writefile(TranslateFile, encodedStr)
 				local TranslateFileH = getConfigFile()
 				if TranslateFileH and TranslateFileH.Translate and TranslateFileH.Translate:lower() == Value:lower() then
 					Notification(t"Set config success")
@@ -20415,22 +21136,16 @@ Library:OnUnload(function()
 	end
 	if _G.ConnectFun then
 		for i, v in pairs(_G.ConnectFun) do
-			v:Disconnect()
+			if v.Connected then
+				v:Disconnect()
+			end
 		end
 	_G.ConnectFun = nil
 	end
-	local CoreGui = game.CoreGui
-	if CoreGui:FindFirstChild("Gui Track") then
-		CoreGui:FindFirstChild("Gui Track"):Destroy()
-	end
-	if CoreGui:FindFirstChild("Gui Button Script") then
-		CoreGui:FindFirstChild("Gui Button Script"):Destroy()
-	end
-	if CoreGui:FindFirstChild("Keybind Script") then
-		CoreGui:FindFirstChild("Keybind Script"):Destroy()
-	end
-	if CoreGui:FindFirstChild("ClickButton") then
-		CoreGui:FindFirstChild("ClickButton"):Destroy()
+	for i, v in pairs({"Gui Track", "Gui Button Script", "Keybind Script", "ClickButton"}) do
+		if game.CoreGui:FindFirstChild(v) then
+			game.CoreGui:FindFirstChild(v):Destroy()
+		end
 	end
 	if hookmetamethod and getgenv().HookFun then
 		hookmetamethod(game, "__namecall", getgenv().HookFun)
@@ -20593,203 +21308,121 @@ task.spawn(function()
 	end
 end)
 
+local CoreGui = game:GetService("CoreGui")
+local TweenService = game:GetService("TweenService")
+local Backpack = CoreGui.RobloxGui.Backpack
+local Hotbar = Backpack.Hotbar
+local Inventory = Backpack.Inventory
+local GridFrame = Inventory.ScrollingFrame.UIGridFrame
+
 _G.BackpackV2Loop = true
-if _G.Backpack == nil then
-_G.Backpack = {
-	["Old"] = {
-		["Hotbar"] = game:GetService("CoreGui").RobloxGui.Backpack.Hotbar.Position,
-		["Inventory"] = game:GetService("CoreGui").RobloxGui.Backpack.Inventory.Position,
-		["Backpack Number"] = {}
-	},
-	["New"] = {
-		["Hotbar"] = (game:GetService("CoreGui").RobloxGui.Backpack.Hotbar.Position + UDim2.new(0, 0, 0, -10)),
-		["Inventory"] = (game:GetService("CoreGui").RobloxGui.Backpack.Inventory.Position + UDim2.new(0, 0, 0, -10)),
-		["Backpack Number"] = {}
+
+if not _G.Backpack then
+	_G.Backpack = {
+		Old = { Hotbar = Hotbar.Position, Inventory = Inventory.Position, Num = {} },
+		New = { Hotbar = Hotbar.Position + UDim2.new(0, 0, 0, -10), Inventory = Inventory.Position + UDim2.new(0, 0, 0, -10), Num = {} }
 	}
-}
-wait()
-for i, v in pairs(game:GetService("CoreGui").RobloxGui.Backpack.Hotbar:GetChildren()) do
-if v:IsA("TextButton") then
-_G.Backpack["Old"]["Backpack Number"][v.Name] = v.Position
-_G.Backpack["New"]["Backpack Number"][v.Name] = UDim2.new(0, 3, 0, 3)
+	task.wait()
+	for _, v in ipairs(Hotbar:GetChildren()) do
+		if v:IsA("TextButton") then
+			_G.Backpack.Old.Num[v.Name] = v.Position
+			_G.Backpack.New.Num[v.Name] = UDim2.new(0, 3, 0, 3)
+		end
+	end
 end
+
+local function toggleCorner(obj, state)
+	if not obj then return end
+	local corner = obj:FindFirstChildOfClass("UICorner")
+	if state and not corner then
+		Instance.new("UICorner", obj).CornerRadius = UDim.new(0, 10)
+	elseif not state and corner then
+		corner:Destroy()
+	end
 end
+
+local function styleSlot(v, state)
+	if not v:IsA("TextButton") then return end
+	local eq, sel = v:FindFirstChild("Equipped"), v:FindFirstChild("SelectionObjectClipper")
+	if eq then eq.Visible = not state end
+	if sel then sel.Visible = state and (eq ~= nil) end
+	toggleCorner(v, state)
 end
-spawn(function()
-while _G.BackpackV2Loop do
-if game:GetService("CoreGui").RobloxGui.Backpack:FindFirstChild("Hotbar") then
-game:GetService("CoreGui").RobloxGui.Backpack.Hotbar.Position = (_G.BackpackV2 == true and (_G.Backpack["New"]["Hotbar"]) or (_G.Backpack["Old"]["Hotbar"]))
-end
-if game:GetService("CoreGui").RobloxGui.Backpack:FindFirstChild("Inventory") then
-game:GetService("CoreGui").RobloxGui.Backpack.Inventory.Position = (_G.BackpackV2 == true and (_G.Backpack["New"]["Inventory"]) or (_G.Backpack["Old"]["Inventory"]))
-end
-for i, v in pairs(game:GetService("CoreGui").RobloxGui.Backpack.Hotbar:GetChildren()) do
-if v:IsA("TextButton") and v:FindFirstChild("Number") then
-v.Number.Position = (_G.BackpackV2 == true and (_G.Backpack["New"]["Backpack Number"][v.Name]) or (_G.Backpack["Old"]["Backpack Number"][v.Name]))
-end
-end
-if _G.BackpackV2 == true then
-if game:GetService("CoreGui").RobloxGui.Backpack:FindFirstChild("Inventory").Visible == false then
-if game:GetService("CoreGui").RobloxGui.Backpack:FindFirstChild("Hotbar"):FindFirstChild("UIListLayout") == nil then
-local UIListLayout = Instance.new("UIListLayout")
-UIListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-UIListLayout.Padding = UDim.new(0, 5)
-UIListLayout.FillDirection = Enum.FillDirection.Horizontal
-UIListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-UIListLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-UIListLayout.Parent = game:GetService("CoreGui").RobloxGui.Backpack.Hotbar
-end
-else
-if game:GetService("CoreGui").RobloxGui.Backpack.Hotbar:FindFirstChild("UIListLayout") then
-game:GetService("CoreGui").RobloxGui.Backpack.Hotbar:FindFirstChild("UIListLayout"):Destroy()
-end
-end
-for i, v in pairs(game:GetService("CoreGui").RobloxGui.Backpack.Hotbar:GetChildren()) do
-if v:IsA("TextButton") then
-if v:FindFirstChild("Equipped") then
-v.Equipped.Visible = false
-end
-if v:FindFirstChild("Equipped") and v:FindFirstChild("SelectionObjectClipper") then
-v.SelectionObjectClipper.Visible = true
-else
-v.SelectionObjectClipper.Visible = false
-end
-if v:FindFirstChild("UICorner") == nil then
-local RobloxUi = Instance.new("UICorner", v)
-RobloxUi.CornerRadius = UDim.new(0, 10)
-end
-end
-end
-for i, v in pairs(game:GetService("CoreGui").RobloxGui.Backpack.Inventory.ScrollingFrame.UIGridFrame:GetChildren()) do
-if v:IsA("TextButton") then
-if v:FindFirstChild("Equipped") then
-v.Equipped.Visible = false
-end
-if v:FindFirstChild("Equipped") and v:FindFirstChild("SelectionObjectClipper") then
-v.SelectionObjectClipper.Visible = true
-else
-v.SelectionObjectClipper.Visible = false
-end
-if v:FindFirstChild("UICorner") == nil then
-local RobloxUi = Instance.new("UICorner", v)
-RobloxUi.CornerRadius = UDim.new(0, 10)
-end
-end
-end
-for i, v in pairs(game:GetService("CoreGui").RobloxGui.Backpack.Inventory:GetChildren()) do
-if v.Name == "Search" then
-if v:FindFirstChild("UICorner") == nil then
-local RobloxUi = Instance.new("UICorner", v)
-RobloxUi.CornerRadius = UDim.new(0, 10)
-end
-if v:FindFirstChild("X") and v["X"]:FindFirstChild("UICorner") == nil then
-local RobloxUi = Instance.new("UICorner", v["X"])
-RobloxUi.CornerRadius = UDim.new(0, 10)
-end
-end
-end
-if game:GetService("CoreGui").RobloxGui.Backpack:FindFirstChild("Inventory") and game:GetService("CoreGui").RobloxGui.Backpack.Inventory:FindFirstChild("UICorner") == nil then
-local RobloxUi = Instance.new("UICorner", game:GetService("CoreGui").RobloxGui.Backpack.Inventory)
-RobloxUi.CornerRadius = UDim.new(0, 10)
-end
-elseif _G.BackpackV2 == false then
-if game:GetService("CoreGui").RobloxGui.Backpack.Hotbar:FindFirstChild("UIListLayout") then
-game:GetService("CoreGui").RobloxGui.Backpack.Hotbar:FindFirstChild("UIListLayout"):Destroy()
-end
-for i, v in pairs(game:GetService("CoreGui").RobloxGui.Backpack.Hotbar:GetChildren()) do
-if v:IsA("TextButton") then
-if v:FindFirstChild("Equipped") then
-v.Equipped.Visible = true
-end
-if v:FindFirstChild("SelectionObjectClipper") then
-v.SelectionObjectClipper.Visible = false
-end
-if v:FindFirstChild("UICorner") then
-v:FindFirstChild("UICorner"):Destroy()
-end
-end
-end
-for i, v in pairs(game:GetService("CoreGui").RobloxGui.Backpack.Inventory.ScrollingFrame.UIGridFrame:GetChildren()) do
-if v:IsA("TextButton") then
-if v:FindFirstChild("Equipped") then
-v.Equipped.Visible = true
-end
-if v:FindFirstChild("SelectionObjectClipper") then
-v.SelectionObjectClipper.Visible = false
-end
-if v:FindFirstChild("UICorner") then
-v:FindFirstChild("UICorner"):Destroy()
-end
-end
-end
-for i, v in pairs(game:GetService("CoreGui").RobloxGui.Backpack.Inventory:GetChildren()) do
-if v.Name == "Search" then
-if v:FindFirstChild("UICorner") then
-v:FindFirstChild("UICorner"):Destroy()
-end
-if v:FindFirstChild("X") and v["X"]:FindFirstChild("UICorner") then
-v["X"]:FindFirstChild("UICorner"):Destroy()
-end
-end
-end
-if game:GetService("CoreGui").RobloxGui.Backpack:FindFirstChild("Inventory") and game:GetService("CoreGui").RobloxGui.Backpack.Inventory:FindFirstChild("UICorner") then
-game:GetService("CoreGui").RobloxGui.Backpack.Inventory:FindFirstChild("UICorner"):Destroy()
-end
-end
-task.wait()
-end
+
+task.spawn(function()
+	while _G.BackpackV2Loop do
+		local v2 = (_G.BackpackV2 == true)
+		local mode = v2 and "New" or "Old"
+
+		Hotbar.Position = _G.Backpack[mode].Hotbar
+		Inventory.Position = _G.Backpack[mode].Inventory
+		toggleCorner(Inventory, v2)
+
+		local search = Inventory:FindFirstChild("Search")
+		if search then
+			toggleCorner(search, v2)
+			toggleCorner(search:FindFirstChild("X"), v2)
+		end
+
+		local layout = Hotbar:FindFirstChildOfClass("UIListLayout")
+		if v2 and not Inventory.Visible then
+			if not layout then
+				layout = Instance.new("UIListLayout", Hotbar)
+				layout.Padding = UDim.new(0, 5)
+				layout.FillDirection = Enum.FillDirection.Horizontal
+				layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+				layout.VerticalAlignment = Enum.VerticalAlignment.Center
+			end
+		elseif layout then
+			layout:Destroy()
+		end
+
+		for _, v in ipairs(Hotbar:GetChildren()) do
+			styleSlot(v, v2)
+			if v:IsA("TextButton") and v:FindFirstChild("Number") then
+				v.Number.Position = _G.Backpack[mode].Num[v.Name]
+			end
+		end
+		for _, v in ipairs(GridFrame:GetChildren()) do
+			styleSlot(v, v2)
+		end
+
+		task.wait()
+	end
 end)
+
+local function playSound(id)
+	local s = Instance.new("Sound", workspace)
+	s.SoundId = "rbxassetid://" .. id
+	s.Volume = 2
+	s.PlayOnRemove = true
+	s:Destroy()
+end
+
+local function tweenSize(obj, size, time)
+	local t = TweenService:Create(obj, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.new(0, size, 0, size)})
+	t:Play()
+	return t
+end
 
 local function BackpackV2(v)
-v.MouseEnter:Connect(function()
-if _G.BackpackV2 == true then
-local sound = Instance.new("Sound", workspace)
-sound.SoundId = "rbxassetid://10066942189"
-sound.Volume = 2
-sound.PlaybackSpeed = 1
-sound.PlayOnRemove = true
-sound:Destroy()
-game:GetService("TweenService"):Create(v, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.new(0, 70, 0, 70)}):Play()
-end
-end)
-v.MouseLeave:Connect(function()
-if _G.BackpackV2 == true then
-local sound = Instance.new("Sound", workspace)
-sound.SoundId = "rbxassetid://10066942189"
-sound.Volume = 2
-sound.PlaybackSpeed = 1
-sound.PlayOnRemove = true
-sound:Destroy()
-game:GetService("TweenService"):Create(v, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.new(0, 60, 0, 60)}):Play()
-end
-end)
-v.MouseButton1Click:Connect(function()
-if _G.BackpackV2 == true then
-local sound = Instance.new("Sound", workspace)
-sound.SoundId = "rbxassetid://10066936758"
-sound.Volume = 2
-sound.PlaybackSpeed = 1
-sound.PlayOnRemove = true
-sound:Destroy()
-local TweenGui = game:GetService("TweenService"):Create(v, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.new(0, 70, 0, 70)})
-TweenGui:Play()
-TweenGui.Completed:Connect(function()
-game:GetService("TweenService"):Create(v, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Size = UDim2.new(0, 60, 0, 60)}):Play()
-end)
-end
-end)
+	if not v:IsA("TextButton") then return end
+	v.MouseEnter:Connect(function()
+		if _G.BackpackV2 then playSound(10066942189); tweenSize(v, 70, 0.1) end
+	end)
+	v.MouseLeave:Connect(function()
+		if _G.BackpackV2 then playSound(10066942189); tweenSize(v, 60, 0.1) end
+	end)
+	v.MouseButton1Click:Connect(function()
+		if _G.BackpackV2 then
+			playSound(10066936758)
+			tweenSize(v, 70, 0.2).Completed:Connect(function() tweenSize(v, 60, 0.1) end)
+		end
+	end)
 end
 
-for i, v in pairs(game:GetService("CoreGui").RobloxGui.Backpack.Hotbar:GetChildren()) do
-if v:IsA("TextButton") then
-BackpackV2(v)
-end
-end
-table.insert(_G.ConnectFun, game:GetService("CoreGui").RobloxGui.Backpack.Inventory.ScrollingFrame.UIGridFrame.ChildAdded:Connect(function(v)
-if v:IsA("TextButton") then
-BackpackV2(v)
-end
-end))
+for _, v in ipairs(Hotbar:GetChildren()) do BackpackV2(v) end
+table.insert(_G.ConnectFun, GridFrame.ChildAdded:Connect(BackpackV2))
 ------------------------------------------------------------------------
 function ClickFreezeBV(call)
 local success, err = pcall(call)
